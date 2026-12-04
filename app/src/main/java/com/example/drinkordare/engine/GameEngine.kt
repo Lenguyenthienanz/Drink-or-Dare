@@ -4,7 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.example.drinkordare.data.AppLanguage
 import com.example.drinkordare.data.DefaultCardsRepository
+import com.example.drinkordare.data.LanguageManager
 import com.example.drinkordare.model.ChallengeCard
 import com.example.drinkordare.model.DeckType
 import com.example.drinkordare.model.DifficultyLevel
@@ -15,6 +17,9 @@ class GameEngine {
 
     @set:JvmName("setPlayersInternal")
     var players by mutableStateOf<List<Player>>(emptyList())
+        private set
+
+    var currentGameMode by mutableStateOf<GameMode>(GameModes.PARTY_CLASSIC)
         private set
 
     var currentPlayerIndex by mutableIntStateOf(0)
@@ -54,25 +59,57 @@ class GameEngine {
         statusMessage = null
     }
 
+    private fun isEnglish(): Boolean = LanguageManager.currentLanguage == AppLanguage.ENGLISH
+
+    fun selectPlayer(player: Player) {
+        val idx = players.indexOfFirst { it.id == player.id }
+        if (idx >= 0) {
+            currentPlayerIndex = idx
+            statusMessage = null
+        }
+    }
+
+    fun clearStatusMessage() {
+        statusMessage = null
+    }
+
+    fun selectGameMode(mode: GameMode) {
+        currentGameMode = mode
+        selectedDecks = mode.defaultDecks
+        mode.defaultTimeLimitSeconds?.let {
+            isTimeAttackEnabled = true
+            timeAttackSeconds = it
+        } ?: run {
+            isTimeAttackEnabled = false
+        }
+    }
+
     fun updateGameConfig(
         decks: Set<DeckType>,
         difficulty: DifficultyLevel,
         timeAttack: Boolean = isTimeAttackEnabled,
-        secondsPerTurn: Int = timeAttackSeconds
+        secondsPerTurn: Int = timeAttackSeconds,
+        mode: GameMode = currentGameMode
     ) {
-        selectedDecks = if (decks.isEmpty()) setOf(DeckType.TRUTH) else decks
+        currentGameMode = mode
+        selectedDecks = if (decks.isEmpty()) mode.defaultDecks else decks
         selectedDifficulty = difficulty
         isTimeAttackEnabled = timeAttack
         timeAttackSeconds = secondsPerTurn.coerceIn(10, 60)
     }
 
     fun startGame() {
-        if (players.size < 2) {
-            statusMessage = "Cần ít nhất 2 người chơi để bắt đầu!"
+        if (players.size < currentGameMode.minPlayers) {
+            statusMessage = if (isEnglish()) {
+                "Need at least ${currentGameMode.minPlayers} players for this mode!"
+            } else {
+                "Cần ít nhất ${currentGameMode.minPlayers} người chơi cho chế độ này!"
+            }
             return
         }
 
-        val filtered = DefaultCardsRepository.getCardsByFilter(
+        val filtered = currentGameMode.filterCards(
+            allCards = DefaultCardsRepository.allCards,
             selectedDecks = selectedDecks,
             maxDifficulty = selectedDifficulty
         )
@@ -85,29 +122,64 @@ class GameEngine {
         statusMessage = null
 
         pickNextPlayer(avoidSamePlayer = false)
-        drawNextCard()
+        if (currentGameMode.id == GameModes.CHAOS_WHEEL.id) {
+            currentCard = null
+        } else {
+            drawNextCard()
+        }
+    }
+
+    fun setCustomChallenge(text: String, points: Int = 20) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return
+        currentCard = ChallengeCard(
+            id = "custom_${roundCount}_${System.nanoTime()}",
+            textVi = trimmed,
+            textEn = trimmed,
+            deckType = DeckType.CHAOS,
+            difficulty = DifficultyLevel.NORMAL,
+            points = points
+        )
+        statusMessage = null
+    }
+
+    fun drawSuggestionText(language: AppLanguage = LanguageManager.currentLanguage): String {
+        val pool = DefaultCardsRepository.allCards.filter {
+            it.deckType == DeckType.DARE || it.deckType == DeckType.CHAOS || it.deckType == DeckType.TRUTH
+        }.ifEmpty { DefaultCardsRepository.allCards }
+        return pool.random(Random.Default).getText(language)
     }
 
     fun completeCurrentChallenge() {
         val activePlayer = currentPlayer ?: return
         val card = currentCard ?: return
 
+        val earnedPoints = currentGameMode.calculatePoints(card, isTimeAttackEnabled)
+
         players = players.mapIndexed { index, player ->
             if (index == currentPlayerIndex) {
-                player.copy(score = player.score + card.points)
+                player.copy(score = player.score + earnedPoints)
             } else {
                 player
             }
         }
 
-        statusMessage = "${activePlayer.name} hoàn thành (+${card.points} điểm)!"
+        statusMessage = if (isEnglish()) {
+            "${activePlayer.name} completed (+$earnedPoints pts)!"
+        } else {
+            "${activePlayer.name} hoàn thành (+$earnedPoints điểm)!"
+        }
         moveToNextTurn()
     }
 
     fun skipCurrentChallenge(): Boolean {
         val activePlayer = currentPlayer ?: return false
         if (activePlayer.skipsRemaining <= 0) {
-            statusMessage = "${activePlayer.name} đã hết lượt Skip!"
+            statusMessage = if (isEnglish()) {
+                "${activePlayer.name} has no Skips left!"
+            } else {
+                "${activePlayer.name} đã hết lượt Skip!"
+            }
             return false
         }
 
@@ -119,7 +191,11 @@ class GameEngine {
             }
         }
 
-        statusMessage = "${activePlayer.name} đã bỏ qua lượt (còn ${activePlayer.skipsRemaining - 1} Skip)."
+        statusMessage = if (isEnglish()) {
+            "${activePlayer.name} skipped (${activePlayer.skipsRemaining - 1} Skips left)."
+        } else {
+            "${activePlayer.name} đã bỏ qua lượt (còn ${activePlayer.skipsRemaining - 1} Skip)."
+        }
         moveToNextTurn()
         return true
     }
@@ -127,7 +203,11 @@ class GameEngine {
     fun replaceCurrentCard(): Boolean {
         val activePlayer = currentPlayer ?: return false
         if (activePlayer.replacesRemaining <= 0) {
-            statusMessage = "${activePlayer.name} đã hết lượt Replace!"
+            statusMessage = if (isEnglish()) {
+                "${activePlayer.name} has no Replaces left!"
+            } else {
+                "${activePlayer.name} đã hết lượt Replace!"
+            }
             return false
         }
 
@@ -139,21 +219,33 @@ class GameEngine {
             }
         }
 
-        statusMessage = "${activePlayer.name} đã đổi thẻ mới!"
+        statusMessage = if (isEnglish()) {
+            "${activePlayer.name} drew a replacement card!"
+        } else {
+            "${activePlayer.name} đã đổi thẻ mới!"
+        }
         drawNextCard()
         return true
     }
 
     fun onTimeExpired() {
         val activePlayer = currentPlayer ?: return
-        statusMessage = "Hết giờ của ${activePlayer.name}! Chuyển lượt tiếp theo."
+        statusMessage = if (isEnglish()) {
+            "Time's up for ${activePlayer.name}! Moving to next turn."
+        } else {
+            "Hết giờ của ${activePlayer.name}! Chuyển lượt tiếp theo."
+        }
         moveToNextTurn()
     }
 
     private fun moveToNextTurn() {
         roundCount += 1
         pickNextPlayer(avoidSamePlayer = true)
-        drawNextCard()
+        if (currentGameMode.id == GameModes.CHAOS_WHEEL.id) {
+            currentCard = null
+        } else {
+            drawNextCard()
+        }
     }
 
     private fun pickNextPlayer(avoidSamePlayer: Boolean) {
@@ -169,7 +261,8 @@ class GameEngine {
 
     private fun drawNextCard() {
         if (availableCards.isEmpty()) {
-            val filtered = DefaultCardsRepository.getCardsByFilter(
+            val filtered = currentGameMode.filterCards(
+                allCards = DefaultCardsRepository.allCards,
                 selectedDecks = selectedDecks,
                 maxDifficulty = selectedDifficulty
             )

@@ -23,10 +23,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.drinkordare.R
+import com.example.drinkordare.data.LanguageManager
 import com.example.drinkordare.model.ChallengeCard
 import com.example.drinkordare.ui.theme.BrandPurple
 import com.example.drinkordare.ui.theme.DeckCoral
@@ -38,18 +41,25 @@ import kotlinx.coroutines.delay
 fun PlayingCardView(
     card: ChallengeCard?,
     timeLeftSeconds: Int?,
+    revealImmediately: Boolean = false,
     onFlipFinished: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    var showCardBack by remember { mutableStateOf(false) }
+    var showCardBack by remember { mutableStateOf(!revealImmediately && card != null) }
+    val currentLang = LanguageManager.currentLanguage
 
-    LaunchedEffect(card?.id, card) {
+    LaunchedEffect(card?.id, card, revealImmediately) {
         if (card != null) {
-            showCardBack = true
-            delay(1500L)
-            showCardBack = false
-            delay(250L)
-            onFlipFinished()
+            if (revealImmediately) {
+                showCardBack = false
+                onFlipFinished()
+            } else {
+                showCardBack = true
+                delay(1500L)
+                showCardBack = false
+                delay(250L)
+                onFlipFinished()
+            }
         } else {
             showCardBack = false
         }
@@ -94,7 +104,7 @@ fun PlayingCardView(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Đang mở lá bài...",
+                    text = stringResource(id = R.string.tap_to_reveal),
                     color = SurfaceWhite.copy(alpha = 0.85f),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold
@@ -117,8 +127,10 @@ fun PlayingCardView(
                         )
                         .padding(horizontal = 16.dp, vertical = 6.dp)
                 ) {
+                    val deckName = card?.deckType?.getDisplayName(currentLang)?.uppercase() ?: ""
+                    val diffName = card?.difficulty?.getDisplayName(currentLang) ?: ""
                     Text(
-                        text = "${card?.deckType?.badgeSymbol ?: ""} ${card?.deckType?.displayName?.uppercase() ?: ""} • ${card?.difficulty?.displayName ?: ""}",
+                        text = "${card?.deckType?.badgeSymbol ?: ""} $deckName • $diffName",
                         color = SurfaceWhite,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold
@@ -138,7 +150,7 @@ fun PlayingCardView(
                 Spacer(modifier = Modifier.height(20.dp))
 
                 Text(
-                    text = card?.content ?: "Đang tải thẻ...",
+                    text = card?.getText(currentLang) ?: "",
                     color = InkBlack,
                     fontSize = 21.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -149,7 +161,7 @@ fun PlayingCardView(
                 Spacer(modifier = Modifier.height(18.dp))
 
                 Text(
-                    text = "+${card?.points ?: 0} ĐIỂM THƯỞNG",
+                    text = stringResource(id = R.string.points_format, card?.points ?: 0),
                     color = card?.deckType?.accentColor ?: BrandPurple,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Black,

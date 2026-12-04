@@ -14,7 +14,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.example.drinkordare.data.LanguageManager
 import com.example.drinkordare.engine.GameEngine
+import com.example.drinkordare.engine.GameModes
 import com.example.drinkordare.model.Player
 import com.example.drinkordare.ui.screens.DeckSelectionScreen
 import com.example.drinkordare.ui.screens.GameScreen
@@ -35,6 +38,7 @@ private enum class AppScreen {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        LanguageManager.init(this)
         enableEdgeToEdge()
         setContent {
             DrinkOrDareTheme {
@@ -70,19 +74,31 @@ private fun DrinkOrDareAppRoot(modifier: Modifier = Modifier) {
         AppScreen.HOME -> {
             HomeScreen(
                 onStartClick = { currentScreen = AppScreen.PLAYER_SETUP },
+                onSelectMode = { mode ->
+                    engine.selectGameMode(mode)
+                    currentScreen = AppScreen.PLAYER_SETUP
+                },
                 modifier = modifier
             )
         }
 
         AppScreen.PLAYER_SETUP -> {
+            val isChaosWheelMode = engine.currentGameMode.id == GameModes.CHAOS_WHEEL.id
             PlayerSetupScreen(
                 initialPlayers = engine.players.ifEmpty {
-                    listOf(Player(name = "Người chơi 1"), Player(name = "Người chơi 2"))
+                    listOf(Player(name = "Player 1"), Player(name = "Player 2"))
                 },
+                minPlayers = engine.currentGameMode.minPlayers,
+                continueLabel = if (isChaosWheelMode) stringResource(id = R.string.start_game) else null,
                 onBackToHome = { currentScreen = AppScreen.HOME },
                 onContinue = { updatedPlayers ->
                     engine.setPlayers(updatedPlayers)
-                    currentScreen = AppScreen.DECK_SELECTION
+                    if (isChaosWheelMode) {
+                        engine.startGame()
+                        currentScreen = AppScreen.GAME
+                    } else {
+                        currentScreen = AppScreen.DECK_SELECTION
+                    }
                 },
                 modifier = modifier
             )

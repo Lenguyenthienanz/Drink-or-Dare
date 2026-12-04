@@ -1,3 +1,72 @@
 <resources>
     <string name="app_name">Drink or Dare</string>
+    <string name="home_subtitle">READY TO ROCK THE PARTY?</string>
+    <string name="home_banner_badge">2 – 12 PLAYERS</string>
+    <string name="home_banner_title">Party\nChallenge</string>
+    <string name="home_banner_desc">Pass phone • Safe &amp; Fun • Skip Available</string>
+    <string name="home_play_button">PLAY</string>
+    <string name="home_safety_title">Safe Party Rules</string>
+    <string name="home_safety_rule_1">No forced drinking</string>
+    <string name="home_safety_rule_2">Every player gets free Skip &amp; Replace tokens</string>
+    <string name="home_featured_decks">Featured Game Modes</string>
+    <string name="home_start_new_game">START NEW MATCH</string>
+
+    <!-- Player Setup -->
+    <string name="setup_title">ADD PLAYERS</string>
+    <string name="setup_player_count">%1$d / 12 PLAYERS</string>
+    <string name="setup_name_placeholder">Enter player name...</string>
+    <string name="setup_add_button">+ ADD</string>
+    <string name="setup_err_empty">Please enter a player name.</string>
+    <string name="setup_err_max">Maximum 12 players per match.</string>
+    <string name="setup_err_duplicate">This name already exists in list.</string>
+    <string name="setup_delete">Delete</string>
+    <string name="setup_continue">CHOOSE GAME MODE (%1$d)</string>
+    <string name="setup_min_players">NEED AT LEAST %1$d PLAYERS</string>
+    <string name="back_to_home">← Home</string>
+    <string name="back_to_players">← Players</string>
+
+    <!-- Deck & Mode Selection -->
+    <string name="deck_select_title">GAME SETUP</string>
+    <string name="deck_select_modes">SELECT GAME MODES</string>
+    <string name="deck_selected">SELECTED</string>
+    <string name="deck_select">SELECT</string>
+    <string name="difficulty_title">CHALLENGE LEVEL</string>
+    <string name="time_attack_title">TIME ATTACK (20 SECONDS / TURN)</string>
+    <string name="time_attack_desc">Automatically advances turn when timer expires</string>
+    <string name="start_game">START MATCH</string>
+
+    <!-- Game Screen -->
+    <string name="turn_title">%1$s\'s Turn</string>
+    <string name="skips_left">Skips: %1$d</string>
+    <string name="replaces_left">Replaces: %1$d</string>
+    <string name="action_done">DONE (+%1$d)</string>
+    <string name="action_skip">SKIP (-1)</string>
+    <string name="action_replace">REPLACE (-1)</string>
+    <string name="tap_to_reveal">Tap card to reveal challenge</string>
+    <string name="points_format">+%1$d Pts</string>
+    <string name="finish_match">FINISH MATCH</string>
+
+    <!-- Chaos Wheel Mode -->
+    <string name="spin_now">SPIN NOW 🎡</string>
+    <string name="spinning_wheel_spinning">SPINNING…</string>
+    <string name="spinning_wheel_prompt">Tap the wheel or SPIN NOW to see who gets it!</string>
+    <string name="selected_player_announcement">Selected: %1$s!</string>
+    <string name="chaos_wheel_ready_label">CHAOS WHEEL</string>
+    <string name="chaos_wheel_players_count">%1$d Players</string>
+    <string name="chaos_wheel_draw_card">VIEW PENALTY 🎴</string>
+    <string name="chaos_wheel_hub_spin">SPIN</string>
+    <string name="chaos_wheel_input_badge">🎡 GROUP CHALLENGE</string>
+    <string name="chaos_wheel_input_subtitle">Agree on 1 challenge or penalty together, then spin to pick who takes it!</string>
+    <string name="chaos_wheel_input_placeholder">e.g. Do 15 pushups, sing a chorus, take a sip...</string>
+    <string name="chaos_wheel_random_idea">🎲 Idea</string>
+    <string name="chaos_wheel_confirm_spin">LOCK IN &amp; SPIN 🎡</string>
+    <string name="chaos_wheel_edit">✏️ Edit</string>
+    <string name="chaos_wheel_active_penalty">🎯 Challenge:</string>
+
+    <!-- Summary Screen -->
+    <string name="summary_winner_title">🏆 PARTY CHAMPION 🏆</string>
+    <string name="summary_leaderboard">FINAL LEADERBOARD</string>
+    <string name="summary_pts">%1$d Pts</string>
+    <string name="summary_play_again">PLAY AGAIN</string>
+    <string name="summary_home">MAIN MENU</string>
 </resources>

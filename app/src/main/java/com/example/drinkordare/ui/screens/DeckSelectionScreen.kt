@@ -24,9 +24,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.drinkordare.R
+import com.example.drinkordare.data.LanguageManager
 import com.example.drinkordare.model.DeckType
 import com.example.drinkordare.model.DifficultyLevel
 import com.example.drinkordare.ui.components.NeonButton
@@ -52,6 +55,7 @@ fun DeckSelectionScreen(
     var selectedDecks by remember { mutableStateOf(initialDecks) }
     var selectedDifficulty by remember { mutableStateOf(initialDifficulty) }
     var timeAttackEnabled by remember { mutableStateOf(initialTimeAttack) }
+    val currentLang = LanguageManager.currentLanguage
 
     Column(
         modifier = modifier
@@ -71,7 +75,7 @@ fun DeckSelectionScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "← Người chơi",
+                    text = stringResource(id = R.string.back_to_players),
                     color = NeonCyan,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
@@ -80,7 +84,7 @@ fun DeckSelectionScreen(
                         .padding(vertical = 6.dp)
                 )
                 Text(
-                    text = "Home",
+                    text = stringResource(id = R.string.back_to_home),
                     color = TextSecondary,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
@@ -92,7 +96,7 @@ fun DeckSelectionScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "CHỌN BỘ BÀI",
+                text = stringResource(id = R.string.deck_select_modes),
                 color = TextPrimary,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Black,
@@ -125,19 +129,19 @@ fun DeckSelectionScreen(
                 ) {
                     Column {
                         Text(
-                            text = deck.displayName.uppercase(),
+                            text = deck.getDisplayName(currentLang).uppercase(),
                             color = deck.accentColor,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Black
                         )
                         Text(
-                            text = deck.subtitle,
+                            text = deck.getSubtitle(currentLang),
                             color = TextSecondary,
                             fontSize = 13.sp
                         )
                     }
                     Text(
-                        text = if (isSelected) "ĐÃ CHỌN" else "CHỌN",
+                        text = if (isSelected) stringResource(id = R.string.deck_selected) else stringResource(id = R.string.deck_select),
                         color = if (isSelected) NeonCyan else TextSecondary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
@@ -147,7 +151,7 @@ fun DeckSelectionScreen(
 
             Spacer(modifier = Modifier.height(18.dp))
             Text(
-                text = "CẤP ĐỘ THỬ THÁCH",
+                text = stringResource(id = R.string.difficulty_title),
                 color = TextPrimary,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Black,
@@ -178,7 +182,7 @@ fun DeckSelectionScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = level.displayName,
+                            text = level.getDisplayName(currentLang),
                             color = if (isSelected) TextPrimary else TextSecondary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
@@ -204,13 +208,13 @@ fun DeckSelectionScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "TIME ATTACK (20 GIÂY / LƯỢT)",
+                        text = stringResource(id = R.string.time_attack_title),
                         color = NeonAmber,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Tự động chuyển lượt khi hết giờ",
+                        text = stringResource(id = R.string.time_attack_desc),
                         color = TextSecondary,
                         fontSize = 12.sp
                     )
@@ -228,7 +232,7 @@ fun DeckSelectionScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
         NeonButton(
-            text = "VÀO VÁN CHƠI",
+            text = stringResource(id = R.string.start_game),
             onClick = { onStartMatch(selectedDecks, selectedDifficulty, timeAttackEnabled) }
         )
     }

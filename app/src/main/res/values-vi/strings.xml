@@ -1,0 +1,72 @@
+<resources>
+    <string name="app_name">Drink or Dare</string>
+    <string name="home_subtitle">SẴN SÀNG KHUẤY ĐỘNG TIỆC TÙNG?</string>
+    <string name="home_banner_badge">2 – 12 NGƯỜI CHƠI</string>
+    <string name="home_banner_title">Party\nChallenge</string>
+    <string name="home_banner_desc">Chuyền máy • An toàn • Có Skip</string>
+    <string name="home_play_button">PLAY</string>
+    <string name="home_safety_title">Luật Chơi An Toàn</string>
+    <string name="home_safety_rule_1">Không ép uống rượu bia</string>
+    <string name="home_safety_rule_2">Mỗi người có sẵn lượt Skip &amp; Replace miễn phí</string>
+    <string name="home_featured_decks">Chế Độ Chơi Nổi Bật</string>
+    <string name="home_start_new_game">BẮT ĐẦU VÁN MỚI</string>
+
+    <!-- Player Setup -->
+    <string name="setup_title">THÊM NGƯỜI CHƠI</string>
+    <string name="setup_player_count">%1$d / 12 NGƯỜI CHƠI</string>
+    <string name="setup_name_placeholder">Nhập tên người chơi...</string>
+    <string name="setup_add_button">+ THÊM</string>
+    <string name="setup_err_empty">Vui lòng nhập tên người chơi.</string>
+    <string name="setup_err_max">Tối đa 12 người chơi trong một ván.</string>
+    <string name="setup_err_duplicate">Tên này đã tồn tại trong danh sách.</string>
+    <string name="setup_delete">Xóa</string>
+    <string name="setup_continue">CHỌN BỘ BÀI (%1$d)</string>
+    <string name="setup_min_players">CẦN TỐI THIỂU %1$d NGƯỜI</string>
+    <string name="back_to_home">← Home</string>
+    <string name="back_to_players">← Người chơi</string>
+
+    <!-- Deck & Mode Selection -->
+    <string name="deck_select_title">THIẾT LẬP VÁN CHƠI</string>
+    <string name="deck_select_modes">CHỌN BỘ BÀI</string>
+    <string name="deck_selected">ĐÃ CHỌN</string>
+    <string name="deck_select">CHỌN</string>
+    <string name="difficulty_title">CẤP ĐỘ THỬ THÁCH</string>
+    <string name="time_attack_title">TIME ATTACK (20 GIÂY / LƯỢT)</string>
+    <string name="time_attack_desc">Tự động chuyển lượt khi hết giờ</string>
+    <string name="start_game">VÀO VÁN CHƠI</string>
+
+    <!-- Game Screen -->
+    <string name="turn_title">Lượt của %1$s</string>
+    <string name="skips_left">Skip: %1$d</string>
+    <string name="replaces_left">Replace: %1$d</string>
+    <string name="action_done">HOÀN THÀNH (+%1$d)</string>
+    <string name="action_skip">BỎ QUA (-1)</string>
+    <string name="action_replace">ĐỔI THẺ (-1)</string>
+    <string name="tap_to_reveal">Chạm vào thẻ để xem thử thách</string>
+    <string name="points_format">+%1$d Điểm</string>
+    <string name="finish_match">KẾT THÚC VÁN</string>
+
+    <!-- Chaos Wheel Mode -->
+    <string name="spin_now">QUAY NGAY 🎡</string>
+    <string name="spinning_wheel_spinning">ĐANG QUAY…</string>
+    <string name="spinning_wheel_prompt">Chạm vòng quay hoặc QUAY NGAY để chọn người nhận phạt!</string>
+    <string name="selected_player_announcement">Đã chọn: %1$s!</string>
+    <string name="chaos_wheel_ready_label">VÒNG QUAY</string>
+    <string name="chaos_wheel_players_count">%1$d Người chơi</string>
+    <string name="chaos_wheel_draw_card">XEM HÌNH PHẠT 🎴</string>
+    <string name="chaos_wheel_hub_spin">QUAY</string>
+    <string name="chaos_wheel_input_badge">🎡 THỬ THÁCH NHÓM</string>
+    <string name="chaos_wheel_input_subtitle">Cả nhóm thống nhất nhập 1 thử thách hoặc hình phạt trước khi quay!</string>
+    <string name="chaos_wheel_input_placeholder">VD: Hít đất 15 cái, hát 1 đoạn, uống 1 ly...</string>
+    <string name="chaos_wheel_random_idea">🎲 Gợi ý</string>
+    <string name="chaos_wheel_confirm_spin">CHỐT &amp; QUAY VÒNG 🎡</string>
+    <string name="chaos_wheel_edit">✏️ Sửa</string>
+    <string name="chaos_wheel_active_penalty">🎯 Hình phạt:</string>
+
+    <!-- Summary Screen -->
+    <string name="summary_winner_title">🏆 NHÀ VÔ ĐỊCH TIỆC TÙNG 🏆</string>
+    <string name="summary_leaderboard">BẢNG XẾP HẠNG BẮT ĐẦU</string>
+    <string name="summary_pts">%1$d Điểm</string>
+    <string name="summary_play_again">CHƠI LẠI VÁN MỚI</string>
+    <string name="summary_home">MÀN HÌNH CHÍNH</string>
+</resources>

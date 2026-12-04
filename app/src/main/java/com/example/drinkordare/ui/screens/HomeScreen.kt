@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,18 +20,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.drinkordare.model.DeckType
+import com.example.drinkordare.R
+import com.example.drinkordare.data.LanguageManager
+import com.example.drinkordare.engine.GameMode
+import com.example.drinkordare.engine.GameModes
 import com.example.drinkordare.ui.components.TactileButton
 import com.example.drinkordare.ui.components.TactileCard
 import com.example.drinkordare.ui.theme.BackgroundCream
 import com.example.drinkordare.ui.theme.BrandPurple
-import com.example.drinkordare.ui.theme.DeckAmber
 import com.example.drinkordare.ui.theme.DeckBlue
-import com.example.drinkordare.ui.theme.DeckCoral
-import com.example.drinkordare.ui.theme.DeckGreen
 import com.example.drinkordare.ui.theme.InkBlack
 import com.example.drinkordare.ui.theme.SurfaceWhite
 import com.example.drinkordare.ui.theme.TextMuted
@@ -38,8 +43,12 @@ import com.example.drinkordare.ui.theme.TextMuted
 @Composable
 fun HomeScreen(
     onStartClick: () -> Unit,
+    onSelectMode: (GameMode) -> Unit = { onStartClick() },
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val currentLang = LanguageManager.currentLanguage
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -48,7 +57,7 @@ fun HomeScreen(
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        // 1. Header thân thiện kiểu ứng dụng game hiện đại
+        // 1. Header thân thiện + Nút chuyển đổi Ngôn ngữ (Language Switcher)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -56,39 +65,50 @@ fun HomeScreen(
         ) {
             Column {
                 Text(
-                    text = "Drink or Dare",
+                    text = stringResource(id = R.string.app_name),
                     color = InkBlack,
                     fontSize = 26.sp,
                     fontWeight = FontWeight.Black
                 )
                 Text(
-                    text = "SẴN SÀNG KHUẤY ĐỘNG TIỆC TÙNG?",
+                    text = stringResource(id = R.string.home_subtitle),
                     color = TextMuted,
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.8.sp
                 )
             }
 
+            // Nút chuyển ngôn ngữ 🇻🇳 VI / 🇬🇧 EN
             TactileCard(
-                modifier = Modifier.size(48.dp),
-                containerColor = DeckAmber,
+                containerColor = SurfaceWhite,
                 cornerRadius = 14.dp,
-                shadowOffset = 3.dp
+                shadowOffset = 3.dp,
+                onClick = { LanguageManager.toggleLanguage(context) }
             ) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(text = "🍻", fontSize = 22.sp)
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(text = currentLang.flagEmoji, fontSize = 18.sp)
+                    Text(
+                        text = currentLang.code.uppercase(),
+                        color = InkBlack,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Black
+                    )
                 }
             }
         }
 
-        // 2. Banner chính màu tím nổi bật với nút PLAY trắng (giống thẻ Daily Challenge trong mẫu)
+        // 2. Banner chính màu tím nổi bật (Party Challenge)
         TactileCard(
             modifier = Modifier.fillMaxWidth(),
             containerColor = BrandPurple,
             cornerRadius = 22.dp,
             shadowOffset = 5.dp,
-            onClick = onStartClick
+            onClick = { onSelectMode(GameModes.PARTY_CLASSIC) }
         ) {
             Row(
                 modifier = Modifier
@@ -104,7 +124,7 @@ fun HomeScreen(
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = "2 – 12 NGƯỜI CHƠI",
+                            text = stringResource(id = R.string.home_banner_badge),
                             color = SurfaceWhite,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold
@@ -112,7 +132,7 @@ fun HomeScreen(
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "Party\nChallenge",
+                        text = GameModes.PARTY_CLASSIC.getTitle(currentLang),
                         color = SurfaceWhite,
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Black,
@@ -120,7 +140,7 @@ fun HomeScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Chuyền máy • An toàn • Có Skip",
+                        text = GameModes.PARTY_CLASSIC.getSubtitle(currentLang),
                         color = SurfaceWhite.copy(alpha = 0.85f),
                         fontSize = 12.sp
                     )
@@ -131,10 +151,10 @@ fun HomeScreen(
                     containerColor = SurfaceWhite,
                     cornerRadius = 14.dp,
                     shadowOffset = 3.dp,
-                    onClick = onStartClick
+                    onClick = { onSelectMode(GameModes.PARTY_CLASSIC) }
                 ) {
                     Text(
-                        text = "PLAY",
+                        text = stringResource(id = R.string.home_play_button),
                         color = InkBlack,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Black,
@@ -144,10 +164,10 @@ fun HomeScreen(
             }
         }
 
-        // 3. Thẻ Luật Chơi Nhanh (giống khối Jump Back In)
+        // 3. Thẻ Luật Chơi An Toàn
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                text = "Luật Chơi An Toàn",
+                text = stringResource(id = R.string.home_safety_title),
                 color = InkBlack,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.ExtraBold
@@ -175,13 +195,13 @@ fun HomeScreen(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Không ép uống rượu bia",
+                            text = stringResource(id = R.string.home_safety_rule_1),
                             color = InkBlack,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Mỗi người có sẵn lượt Skip & Replace miễn phí",
+                            text = stringResource(id = R.string.home_safety_rule_2),
                             color = TextMuted,
                             fontSize = 12.sp
                         )
@@ -190,29 +210,28 @@ fun HomeScreen(
             }
         }
 
-        // 4. Lưới 2x2 giới thiệu 4 Bộ Bài Rực Rỡ (giống Categories trong mẫu)
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // 4. Lưới 2x2 các Chế Độ Chơi Đặc Trưng (Game Modes)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = "Các Bộ Bài Nổi Bật",
+                text = stringResource(id = R.string.home_featured_decks),
                 color = InkBlack,
                 fontSize = 17.sp,
-                fontWeight = FontWeight.ExtraBold
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.padding(bottom = 2.dp)
             )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                CategoryPreviewTile(
-                    deck = DeckType.TRUTH,
-                    bgColor = DeckGreen,
-                    onClick = onStartClick,
+                GameModeTile(
+                    mode = GameModes.CHAOS_WHEEL,
+                    onClick = { onSelectMode(GameModes.CHAOS_WHEEL) },
                     modifier = Modifier.weight(1f)
                 )
-                CategoryPreviewTile(
-                    deck = DeckType.DARE,
-                    bgColor = DeckAmber,
-                    onClick = onStartClick,
+                GameModeTile(
+                    mode = GameModes.CHAOS_TIME_ATTACK,
+                    onClick = { onSelectMode(GameModes.CHAOS_TIME_ATTACK) },
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -221,16 +240,14 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                CategoryPreviewTile(
-                    deck = DeckType.SPICY,
-                    bgColor = DeckCoral,
-                    onClick = onStartClick,
+                GameModeTile(
+                    mode = GameModes.SPICY_COUPLES,
+                    onClick = { onSelectMode(GameModes.SPICY_COUPLES) },
                     modifier = Modifier.weight(1f)
                 )
-                CategoryPreviewTile(
-                    deck = DeckType.CHAOS,
-                    bgColor = DeckBlue,
-                    onClick = onStartClick,
+                GameModeTile(
+                    mode = GameModes.MYSTERY_ROULETTE,
+                    onClick = { onSelectMode(GameModes.MYSTERY_ROULETTE) },
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -238,7 +255,7 @@ fun HomeScreen(
 
         Spacer(modifier = Modifier.height(4.dp))
         TactileButton(
-            text = "BẮT ĐẦU VÁN MỚI",
+            text = stringResource(id = R.string.home_start_new_game),
             onClick = onStartClick,
             containerColor = BrandPurple
         )
@@ -246,38 +263,55 @@ fun HomeScreen(
 }
 
 @Composable
-private fun CategoryPreviewTile(
-    deck: DeckType,
-    bgColor: Color,
+private fun GameModeTile(
+    mode: GameMode,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val lang = LanguageManager.currentLanguage
+
     TactileCard(
-        modifier = modifier,
-        containerColor = bgColor,
-        cornerRadius = 18.dp,
+        modifier = modifier.aspectRatio(1.12f),
+        containerColor = mode.themeColor,
+        cornerRadius = 20.dp,
         shadowOffset = 4.dp,
         onClick = onClick
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 20.dp, horizontal = 12.dp),
+                .fillMaxSize()
+                .padding(horizontal = 12.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.Center
         ) {
-            Text(text = deck.badgeSymbol, fontSize = 28.sp)
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .background(SurfaceWhite.copy(alpha = 0.22f), RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = mode.badgeSymbol, fontSize = 24.sp)
+            }
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = deck.displayName,
+                text = mode.getTitle(lang),
                 color = SurfaceWhite,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Black
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Black,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
             )
+            Spacer(modifier = Modifier.height(3.dp))
             Text(
-                text = deck.subtitle,
-                color = SurfaceWhite.copy(alpha = 0.9f),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium
+                text = mode.getSubtitle(lang),
+                color = SurfaceWhite.copy(alpha = 0.92f),
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                lineHeight = 14.sp
             )
         }
     }

@@ -24,9 +24,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.drinkordare.R
 import com.example.drinkordare.model.Player
 import com.example.drinkordare.ui.components.NeonButton
 import com.example.drinkordare.ui.theme.BackgroundBlack
@@ -42,19 +44,24 @@ fun PlayerSetupScreen(
     initialPlayers: List<Player>,
     onBackToHome: () -> Unit,
     onContinue: (List<Player>) -> Unit,
+    minPlayers: Int = 2,
+    continueLabel: String? = null,
     modifier: Modifier = Modifier
 ) {
     var players by remember { mutableStateOf(initialPlayers) }
     var nameInput by remember { mutableStateOf("") }
     var errorText by remember { mutableStateOf<String?>(null) }
 
+    val errEmpty = stringResource(id = R.string.setup_err_empty)
+    val errMax = stringResource(id = R.string.setup_err_max)
+    val errDuplicate = stringResource(id = R.string.setup_err_duplicate)
+
     fun addPlayer() {
         val trimmed = nameInput.trim()
         when {
-            trimmed.isEmpty() -> errorText = "Vui lòng nhập tên người chơi."
-            players.size >= 12 -> errorText = "Tối đa 12 người chơi trong một ván."
-            players.any { it.name.equals(trimmed, ignoreCase = true) } ->
-                errorText = "Tên này đã tồn tại trong danh sách."
+            trimmed.isEmpty() -> errorText = errEmpty
+            players.size >= 12 -> errorText = errMax
+            players.any { it.name.equals(trimmed, ignoreCase = true) } -> errorText = errDuplicate
             else -> {
                 players = players + Player(name = trimmed)
                 nameInput = ""
@@ -78,7 +85,7 @@ fun PlayerSetupScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "← Home",
+                    text = stringResource(id = R.string.back_to_home),
                     color = NeonCyan,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
@@ -87,7 +94,7 @@ fun PlayerSetupScreen(
                         .padding(vertical = 6.dp, horizontal = 4.dp)
                 )
                 Text(
-                    text = "${players.size} / 12 NGƯỜI CHƠI",
+                    text = stringResource(id = R.string.setup_player_count, players.size),
                     color = TextSecondary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
@@ -96,7 +103,7 @@ fun PlayerSetupScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "THÊM NGƯỜI CHƠI",
+                text = stringResource(id = R.string.setup_title),
                 color = TextPrimary,
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Black,
@@ -116,7 +123,12 @@ fun PlayerSetupScreen(
                         nameInput = it
                         errorText = null
                     },
-                    placeholder = { Text("Nhập tên người chơi...", color = TextSecondary) },
+                    placeholder = {
+                        Text(
+                            text = stringResource(id = R.string.setup_name_placeholder),
+                            color = TextSecondary
+                        )
+                    },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(14.dp),
@@ -129,7 +141,7 @@ fun PlayerSetupScreen(
                     )
                 )
                 NeonButton(
-                    text = "+ THÊM",
+                    text = stringResource(id = R.string.setup_add_button),
                     onClick = { addPlayer() },
                     isPrimaryGradient = false,
                     accentColor = NeonCyan,
@@ -168,7 +180,7 @@ fun PlayerSetupScreen(
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "Xóa",
+                            text = stringResource(id = R.string.setup_delete),
                             color = NeonPink,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
@@ -183,9 +195,12 @@ fun PlayerSetupScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
         NeonButton(
-            text = if (players.size >= 2) "CHỌN BỘ BÀI (${players.size})" else "CẦN TỐI THIỂU 2 NGƯỜI",
+            text = if (players.size >= minPlayers)
+                continueLabel ?: stringResource(id = R.string.setup_continue, players.size)
+            else
+                stringResource(id = R.string.setup_min_players, minPlayers),
             onClick = { onContinue(players) },
-            enabled = players.size >= 2
+            enabled = players.size >= minPlayers
         )
     }
 }

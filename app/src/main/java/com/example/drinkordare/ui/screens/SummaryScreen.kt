@@ -17,9 +17,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.drinkordare.R
 import com.example.drinkordare.model.Player
 import com.example.drinkordare.ui.components.NeonButton
 import com.example.drinkordare.ui.theme.BackgroundBlack
@@ -49,7 +51,7 @@ fun SummaryScreen(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "TỔNG KẾT VÁN CHƠI",
+                text = stringResource(id = R.string.summary_winner_title),
                 color = NeonCyan,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
@@ -57,9 +59,9 @@ fun SummaryScreen(
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "BẢNG XẾP HẠNG",
+                text = stringResource(id = R.string.summary_leaderboard),
                 color = TextPrimary,
-                fontSize = 26.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Black
             )
             Spacer(modifier = Modifier.height(16.dp))
@@ -90,7 +92,7 @@ fun SummaryScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "${player.score} điểm",
+                            text = stringResource(id = R.string.summary_pts, player.score),
                             color = rankColor,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Black
@@ -102,12 +104,12 @@ fun SummaryScreen(
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             NeonButton(
-                text = "CHƠI VÁN MỚI",
+                text = stringResource(id = R.string.summary_play_again),
                 onClick = onPlayAgain,
                 isPrimaryGradient = true
             )
             NeonButton(
-                text = "VỀ MÀN HÌNH HOME",
+                text = stringResource(id = R.string.summary_home),
                 onClick = onBackToHome,
                 isPrimaryGradient = false,
                 accentColor = TextSecondary
