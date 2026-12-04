@@ -5,6 +5,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -70,83 +78,107 @@ private fun DrinkOrDareAppRoot(modifier: Modifier = Modifier) {
         }
     }
 
-    when (currentScreen) {
-        AppScreen.HOME -> {
-            HomeScreen(
-                onStartClick = { currentScreen = AppScreen.PLAYER_SETUP },
-                onSelectMode = { mode ->
-                    engine.selectGameMode(mode)
-                    currentScreen = AppScreen.PLAYER_SETUP
-                },
-                modifier = modifier
-            )
-        }
+    AnimatedContent(
+        targetState = currentScreen,
+        transitionSpec = {
+            val isForward = targetState.ordinal >= initialState.ordinal
+            val duration = 300
+            if (isForward) {
+                (slideInHorizontally(
+                    animationSpec = tween(duration, easing = FastOutSlowInEasing),
+                    initialOffsetX = { it / 4 }
+                ) + fadeIn(tween(duration))) togetherWith (slideOutHorizontally(
+                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                    targetOffsetX = { -it / 5 }
+                ) + fadeOut(tween(200)))
+            } else {
+                (slideInHorizontally(
+                    animationSpec = tween(duration, easing = FastOutSlowInEasing),
+                    initialOffsetX = { -it / 4 }
+                ) + fadeIn(tween(duration))) togetherWith (slideOutHorizontally(
+                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                    targetOffsetX = { it / 5 }
+                ) + fadeOut(tween(200)))
+            }
+        },
+        modifier = modifier.fillMaxSize(),
+        label = "app_screen_navigation"
+    ) { screen ->
+        when (screen) {
+            AppScreen.HOME -> {
+                HomeScreen(
+                    onStartClick = { currentScreen = AppScreen.PLAYER_SETUP },
+                    onSelectMode = { mode ->
+                        engine.selectGameMode(mode)
+                        currentScreen = AppScreen.PLAYER_SETUP
+                    }
+                )
+            }
 
-        AppScreen.PLAYER_SETUP -> {
-            val isChaosWheelMode = engine.currentGameMode.id == GameModes.CHAOS_WHEEL.id
-            PlayerSetupScreen(
-                initialPlayers = engine.players.ifEmpty {
-                    listOf(Player(name = "Player 1"), Player(name = "Player 2"))
-                },
-                minPlayers = engine.currentGameMode.minPlayers,
-                continueLabel = if (isChaosWheelMode) stringResource(id = R.string.start_game) else null,
-                onBackToHome = { currentScreen = AppScreen.HOME },
-                onContinue = { updatedPlayers ->
-                    engine.setPlayers(updatedPlayers)
-                    if (isChaosWheelMode) {
+            AppScreen.PLAYER_SETUP -> {
+                val isChaosWheelMode = engine.currentGameMode.id == GameModes.CHAOS_WHEEL.id
+                PlayerSetupScreen(
+                    initialPlayers = engine.players.ifEmpty {
+                        listOf(Player(name = "Player 1"), Player(name = "Player 2"))
+                    },
+                    minPlayers = engine.currentGameMode.minPlayers,
+                    continueLabel = if (isChaosWheelMode) stringResource(id = R.string.start_game) else null,
+                    onBackToHome = { currentScreen = AppScreen.HOME },
+                    onContinue = { updatedPlayers ->
+                        engine.setPlayers(updatedPlayers)
+                        if (isChaosWheelMode) {
+                            engine.startGame()
+                            currentScreen = AppScreen.GAME
+                        } else {
+                            currentScreen = AppScreen.DECK_SELECTION
+                        }
+                    }
+                )
+            }
+
+            AppScreen.DECK_SELECTION -> {
+                DeckSelectionScreen(
+                    initialDecks = engine.selectedDecks,
+                    initialDifficulty = engine.selectedDifficulty,
+                    initialTimeAttack = engine.isTimeAttackEnabled,
+                    initialTotalRounds = engine.totalRounds,
+                    onBack = { currentScreen = AppScreen.PLAYER_SETUP },
+                    onBackToHome = { currentScreen = AppScreen.HOME },
+                    onStartMatch = { decks, difficulty, timeAttack, totalRounds ->
+                        engine.updateGameConfig(
+                            decks = decks,
+                            difficulty = difficulty,
+                            timeAttack = timeAttack,
+                            roundsLimit = totalRounds
+                        )
                         engine.startGame()
                         currentScreen = AppScreen.GAME
-                    } else {
-                        currentScreen = AppScreen.DECK_SELECTION
                     }
-                },
-                modifier = modifier
-            )
-        }
+                )
+            }
 
-        AppScreen.DECK_SELECTION -> {
-            DeckSelectionScreen(
-                initialDecks = engine.selectedDecks,
-                initialDifficulty = engine.selectedDifficulty,
-                initialTimeAttack = engine.isTimeAttackEnabled,
-                onBack = { currentScreen = AppScreen.PLAYER_SETUP },
-                onBackToHome = { currentScreen = AppScreen.HOME },
-                onStartMatch = { decks, difficulty, timeAttack ->
-                    engine.updateGameConfig(
-                        decks = decks,
-                        difficulty = difficulty,
-                        timeAttack = timeAttack
-                    )
-                    engine.startGame()
-                    currentScreen = AppScreen.GAME
-                },
-                modifier = modifier
-            )
-        }
+            AppScreen.GAME -> {
+                GameScreen(
+                    engine = engine,
+                    onBackToHome = { currentScreen = AppScreen.HOME },
+                    onFinishGame = { currentScreen = AppScreen.SUMMARY }
+                )
+            }
 
-        AppScreen.GAME -> {
-            GameScreen(
-                engine = engine,
-                onBackToHome = { currentScreen = AppScreen.HOME },
-                onFinishGame = { currentScreen = AppScreen.SUMMARY },
-                modifier = modifier
-            )
-        }
-
-        AppScreen.SUMMARY -> {
-            SummaryScreen(
-                players = engine.players,
-                onPlayAgain = {
-                    val resetPlayers = engine.players.map {
-                        it.copy(score = 0, skipsRemaining = 2, replacesRemaining = 2)
-                    }
-                    engine.setPlayers(resetPlayers)
-                    engine.startGame()
-                    currentScreen = AppScreen.GAME
-                },
-                onBackToHome = { currentScreen = AppScreen.HOME },
-                modifier = modifier
-            )
+            AppScreen.SUMMARY -> {
+                SummaryScreen(
+                    players = engine.players,
+                    onPlayAgain = {
+                        val resetPlayers = engine.players.map {
+                            it.copy(score = 0, skipsRemaining = 2, replacesRemaining = 2)
+                        }
+                        engine.setPlayers(resetPlayers)
+                        engine.startGame()
+                        currentScreen = AppScreen.GAME
+                    },
+                    onBackToHome = { currentScreen = AppScreen.HOME }
+                )
+            }
         }
     }
 }

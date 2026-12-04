@@ -31,6 +31,10 @@
     <string name="deck_selected">ĐÃ CHỌN</string>
     <string name="deck_select">CHỌN</string>
     <string name="difficulty_title">CẤP ĐỘ THỬ THÁCH</string>
+    <string name="match_length_title">SỐ VÒNG CHƠI</string>
+    <string name="unlimited_rounds">∞ Vô hạn</string>
+    <string name="round_progress_format">LƯỢT #%1$d / %2$s</string>
+    <string name="rounds_count_label">%1$d Lượt</string>
     <string name="time_attack_title">TIME ATTACK (20 GIÂY / LƯỢT)</string>
     <string name="time_attack_desc">Tự động chuyển lượt khi hết giờ</string>
     <string name="start_game">VÀO VÁN CHƠI</string>
@@ -62,6 +66,11 @@
     <string name="chaos_wheel_confirm_spin">CHỐT &amp; QUAY VÒNG 🎡</string>
     <string name="chaos_wheel_edit">✏️ Sửa</string>
     <string name="chaos_wheel_active_penalty">🎯 Hình phạt:</string>
+
+    <!-- Secret Round Mode -->
+    <string name="secret_round_title">VÒNG BÍ MẬT 🔮</string>
+    <string name="secret_round_prompt">Chọn 1 trong 6 lá bài bí mật!</string>
+    <string name="secret_card_back_label">BÍ MẬT</string>
 
     <!-- Summary Screen -->
     <string name="summary_winner_title">🏆 NHÀ VÔ ĐỊCH TIỆC TÙNG 🏆</string>

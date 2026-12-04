@@ -1,5 +1,11 @@
 package com.example.drinkordare.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,11 +25,13 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -47,14 +55,16 @@ fun DeckSelectionScreen(
     initialDecks: Set<DeckType>,
     initialDifficulty: DifficultyLevel,
     initialTimeAttack: Boolean,
+    initialTotalRounds: Int = 15,
     onBack: () -> Unit,
     onBackToHome: () -> Unit,
-    onStartMatch: (Set<DeckType>, DifficultyLevel, Boolean) -> Unit,
+    onStartMatch: (Set<DeckType>, DifficultyLevel, Boolean, Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var selectedDecks by remember { mutableStateOf(initialDecks) }
     var selectedDifficulty by remember { mutableStateOf(initialDifficulty) }
     var timeAttackEnabled by remember { mutableStateOf(initialTimeAttack) }
+    var selectedTotalRounds by remember { mutableIntStateOf(initialTotalRounds) }
     val currentLang = LanguageManager.currentLanguage
 
     Column(
@@ -106,14 +116,39 @@ fun DeckSelectionScreen(
 
             DeckType.entries.forEach { deck ->
                 val isSelected = deck in selectedDecks
+                val borderColor by animateColorAsState(
+                    targetValue = if (isSelected) deck.accentColor else NeonPurple.copy(alpha = 0.25f),
+                    animationSpec = tween(180),
+                    label = "deck_border_color"
+                )
+                val borderWidth by animateDpAsState(
+                    targetValue = if (isSelected) 2.dp else 1.dp,
+                    animationSpec = tween(180),
+                    label = "deck_border_width"
+                )
+                val scale by animateFloatAsState(
+                    targetValue = if (isSelected) 1.015f else 1f,
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                    label = "deck_scale"
+                )
+                val statusColor by animateColorAsState(
+                    targetValue = if (isSelected) NeonCyan else TextSecondary,
+                    animationSpec = tween(180),
+                    label = "deck_status_color"
+                )
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 5.dp)
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                        }
                         .background(CardDark, RoundedCornerShape(14.dp))
                         .border(
-                            width = if (isSelected) 2.dp else 1.dp,
-                            color = if (isSelected) deck.accentColor else NeonPurple.copy(alpha = 0.25f),
+                            width = borderWidth,
+                            color = borderColor,
                             shape = RoundedCornerShape(14.dp)
                         )
                         .clickable {
@@ -142,10 +177,79 @@ fun DeckSelectionScreen(
                     }
                     Text(
                         text = if (isSelected) stringResource(id = R.string.deck_selected) else stringResource(id = R.string.deck_select),
-                        color = if (isSelected) NeonCyan else TextSecondary,
+                        color = statusColor,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+            Text(
+                text = stringResource(id = R.string.match_length_title),
+                color = TextPrimary,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 1.2.sp
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            val roundOptions = listOf(10, 15, 20, 30, -1)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                roundOptions.forEach { rounds ->
+                    val isSelected = rounds == selectedTotalRounds
+                    val label = if (rounds > 0)
+                        stringResource(id = R.string.rounds_count_label, rounds)
+                    else
+                        stringResource(id = R.string.unlimited_rounds)
+
+                    val chipBg by animateColorAsState(
+                        targetValue = if (isSelected) NeonCyan.copy(alpha = 0.22f) else CardDark,
+                        animationSpec = tween(180),
+                        label = "round_chip_bg"
+                    )
+                    val chipBorder by animateColorAsState(
+                        targetValue = if (isSelected) NeonCyan else NeonPurple.copy(alpha = 0.3f),
+                        animationSpec = tween(180),
+                        label = "round_chip_border"
+                    )
+                    val chipScale by animateFloatAsState(
+                        targetValue = if (isSelected) 1.03f else 1f,
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                        label = "round_chip_scale"
+                    )
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .graphicsLayer {
+                                scaleX = chipScale
+                                scaleY = chipScale
+                            }
+                            .background(
+                                color = chipBg,
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .border(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = chipBorder,
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .clickable { selectedTotalRounds = rounds }
+                            .padding(vertical = 12.dp, horizontal = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = label,
+                            color = if (isSelected) TextPrimary else TextSecondary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
 
@@ -165,16 +269,36 @@ fun DeckSelectionScreen(
             ) {
                 DifficultyLevel.entries.forEach { level ->
                     val isSelected = level == selectedDifficulty
+                    val chipBg by animateColorAsState(
+                        targetValue = if (isSelected) NeonPink.copy(alpha = 0.22f) else CardDark,
+                        animationSpec = tween(180),
+                        label = "diff_chip_bg"
+                    )
+                    val chipBorder by animateColorAsState(
+                        targetValue = if (isSelected) NeonPink else NeonPurple.copy(alpha = 0.3f),
+                        animationSpec = tween(180),
+                        label = "diff_chip_border"
+                    )
+                    val chipScale by animateFloatAsState(
+                        targetValue = if (isSelected) 1.03f else 1f,
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                        label = "diff_chip_scale"
+                    )
+
                     Column(
                         modifier = Modifier
                             .weight(1f)
+                            .graphicsLayer {
+                                scaleX = chipScale
+                                scaleY = chipScale
+                            }
                             .background(
-                                color = if (isSelected) NeonPink.copy(alpha = 0.22f) else CardDark,
+                                color = chipBg,
                                 shape = RoundedCornerShape(12.dp)
                             )
                             .border(
                                 width = if (isSelected) 2.dp else 1.dp,
-                                color = if (isSelected) NeonPink else NeonPurple.copy(alpha = 0.3f),
+                                color = chipBorder,
                                 shape = RoundedCornerShape(12.dp)
                             )
                             .clickable { selectedDifficulty = level }
@@ -193,13 +317,18 @@ fun DeckSelectionScreen(
             }
 
             Spacer(modifier = Modifier.height(16.dp))
+            val timeAttackBorder by animateColorAsState(
+                targetValue = if (timeAttackEnabled) NeonAmber else NeonPurple.copy(alpha = 0.3f),
+                animationSpec = tween(180),
+                label = "time_attack_border"
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(CardDark, RoundedCornerShape(14.dp))
                     .border(
-                        width = 1.dp,
-                        color = if (timeAttackEnabled) NeonAmber else NeonPurple.copy(alpha = 0.3f),
+                        width = if (timeAttackEnabled) 2.dp else 1.dp,
+                        color = timeAttackBorder,
                         shape = RoundedCornerShape(14.dp)
                     )
                     .padding(horizontal = 16.dp, vertical = 10.dp),
@@ -233,7 +362,7 @@ fun DeckSelectionScreen(
         Spacer(modifier = Modifier.height(12.dp))
         NeonButton(
             text = stringResource(id = R.string.start_game),
-            onClick = { onStartMatch(selectedDecks, selectedDifficulty, timeAttackEnabled) }
+            onClick = { onStartMatch(selectedDecks, selectedDifficulty, timeAttackEnabled, selectedTotalRounds) }
         )
     }
 }

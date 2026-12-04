@@ -19,6 +19,8 @@ class GameEngine {
     var players by mutableStateOf<List<Player>>(emptyList())
         private set
 
+    val secretRoundManager = SecretRoundManager()
+
     var currentGameMode by mutableStateOf<GameMode>(GameModes.PARTY_CLASSIC)
         private set
 
@@ -40,6 +42,12 @@ class GameEngine {
     var timeAttackSeconds by mutableIntStateOf(20)
         private set
 
+    var totalRounds by mutableIntStateOf(15) // -1 for Unlimited
+        private set
+
+    var isGameOver by mutableStateOf(false)
+        private set
+
     var statusMessage by mutableStateOf<String?>(null)
         private set
 
@@ -56,7 +64,9 @@ class GameEngine {
         players = newPlayers
         currentPlayerIndex = 0
         roundCount = 0
+        isGameOver = false
         statusMessage = null
+        secretRoundManager.reset()
     }
 
     private fun isEnglish(): Boolean = LanguageManager.currentLanguage == AppLanguage.ENGLISH
@@ -89,6 +99,7 @@ class GameEngine {
         difficulty: DifficultyLevel,
         timeAttack: Boolean = isTimeAttackEnabled,
         secondsPerTurn: Int = timeAttackSeconds,
+        roundsLimit: Int = totalRounds,
         mode: GameMode = currentGameMode
     ) {
         currentGameMode = mode
@@ -96,6 +107,7 @@ class GameEngine {
         selectedDifficulty = difficulty
         isTimeAttackEnabled = timeAttack
         timeAttackSeconds = secondsPerTurn.coerceIn(10, 60)
+        totalRounds = roundsLimit
     }
 
     fun startGame() {
@@ -119,7 +131,9 @@ class GameEngine {
             .toMutableList()
         usedCardIds.clear()
         roundCount = 1
+        isGameOver = false
         statusMessage = null
+        secretRoundManager.reset()
 
         pickNextPlayer(avoidSamePlayer = false)
         if (currentGameMode.id == GameModes.CHAOS_WHEEL.id) {
@@ -228,6 +242,34 @@ class GameEngine {
         return true
     }
 
+    fun completeSecretChallenge(earnedPoints: Int) {
+        val activePlayer = currentPlayer ?: return
+        players = players.mapIndexed { index, player ->
+            if (index == currentPlayerIndex) {
+                player.copy(score = player.score + earnedPoints)
+            } else {
+                player
+            }
+        }
+        statusMessage = if (isEnglish()) {
+            "Secret Challenge completed (+$earnedPoints pts)!"
+        } else {
+            "Hoàn thành Thử thách Bí mật (+$earnedPoints điểm)!"
+        }
+        secretRoundManager.finishSecretRound()
+        moveToNextTurn()
+    }
+
+    fun skipSecretChallenge() {
+        statusMessage = if (isEnglish()) {
+            "Secret Challenge skipped."
+        } else {
+            "Đã bỏ qua Thử thách Bí mật."
+        }
+        secretRoundManager.finishSecretRound()
+        moveToNextTurn()
+    }
+
     fun onTimeExpired() {
         val activePlayer = currentPlayer ?: return
         statusMessage = if (isEnglish()) {
@@ -239,12 +281,20 @@ class GameEngine {
     }
 
     private fun moveToNextTurn() {
+        if (totalRounds > 0 && roundCount >= totalRounds) {
+            isGameOver = true
+            return
+        }
+
         roundCount += 1
         pickNextPlayer(avoidSamePlayer = true)
-        if (currentGameMode.id == GameModes.CHAOS_WHEEL.id) {
-            currentCard = null
-        } else {
-            drawNextCard()
+
+        if (!secretRoundManager.onNormalTurnCompleted()) {
+            if (currentGameMode.id == GameModes.CHAOS_WHEEL.id) {
+                currentCard = null
+            } else {
+                drawNextCard()
+            }
         }
     }
 

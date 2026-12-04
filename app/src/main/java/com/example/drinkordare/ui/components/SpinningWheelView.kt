@@ -4,6 +4,13 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -17,15 +24,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -40,6 +48,7 @@ import com.example.drinkordare.ui.theme.DeckGreen
 import com.example.drinkordare.ui.theme.DeckViolet
 import com.example.drinkordare.ui.theme.InkBlack
 import com.example.drinkordare.ui.theme.SurfaceWhite
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
@@ -97,8 +106,44 @@ fun SpinningWheelView(
     modifier: Modifier = Modifier
 ) {
     val rotationAnim = remember { Animatable(0f) }
+    val needleFlickAnim = remember { Animatable(0f) }
+    val wheelPopAnim = remember { Animatable(1f) }
+    val coroutineScope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     var lastTickSlice by remember { mutableIntStateOf(-1) }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "wheel_idle_pulse")
+    val idleHubPulse by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.07f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "wheel_hub_pulse"
+    )
+    val winGlowAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.16f,
+        targetValue = 0.38f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 480, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "wheel_win_glow"
+    )
+
+    LaunchedEffect(highlightedPlayerIndex, isSpinning) {
+        if (highlightedPlayerIndex != null && !isSpinning) {
+            wheelPopAnim.snapTo(0.96f)
+            wheelPopAnim.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
+        }
+    }
 
     LaunchedEffect(isSpinning, targetPlayerIndex) {
         if (isSpinning && targetPlayerIndex != null && targetPlayerIndex in players.indices) {
@@ -123,9 +168,20 @@ fun SpinningWheelView(
                 if (currentSlice != lastTickSlice) {
                     lastTickSlice = currentSlice
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    coroutineScope.launch {
+                        needleFlickAnim.snapTo(-18f)
+                        needleFlickAnim.animateTo(
+                            targetValue = 0f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessHigh
+                            )
+                        )
+                    }
                 }
             }
 
+            needleFlickAnim.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             onSpinFinished(players[targetPlayerIndex])
         }
@@ -145,6 +201,11 @@ fun SpinningWheelView(
         modifier = modifier
             .aspectRatio(1f)
             .padding(12.dp)
+            .graphicsLayer {
+                val s = wheelPopAnim.value
+                scaleX = s
+                scaleY = s
+            }
             .then(clickModifier),
         contentAlignment = Alignment.Center
     ) {
@@ -198,10 +259,10 @@ fun SpinningWheelView(
                     size = Size(outerRadius * 2f, outerRadius * 2f)
                 )
 
-                // Winning slice inner highlight overlay
+                // Winning slice inner animated glow overlay
                 if (isHighlighted) {
                     drawArc(
-                        color = SurfaceWhite.copy(alpha = 0.24f),
+                        color = SurfaceWhite.copy(alpha = winGlowAlpha),
                         startAngle = startAngle,
                         sweepAngle = sliceAngle,
                         useCenter = true,
@@ -285,8 +346,9 @@ fun SpinningWheelView(
                 )
             }
 
-            // Center Wheel Hub
-            val hubRadius = outerRadius * 0.22f
+            // Center Wheel Hub (với nhịp thở nhẹ khi chờ quay)
+            val hubScale = if (!isSpinning && highlightedPlayerIndex == null) idleHubPulse else 1f
+            val hubRadius = outerRadius * 0.22f * hubScale
             drawCircle(
                 color = InkBlack,
                 radius = hubRadius,
@@ -322,14 +384,8 @@ fun SpinningWheelView(
                 drawText(centerLabel, center.x, center.y + baselineOffset, hubPaint)
             }
 
-            // Top Pointer Needle (pointing down at 270 degrees) with subtle peg bounce while spinning
-            val needleBounceDeg = if (isSpinning) {
-                val wheelAngleAtNeedle = normalizeWheelAngle(270f - currentRotation)
-                val posInSlice = (wheelAngleAtNeedle % sliceAngle) / sliceAngle
-                if (posInSlice < 0.18f || posInSlice > 0.82f) -10f else 0f
-            } else {
-                0f
-            }
+            // Top Pointer Needle với độ nảy lò xo thật khi chạm chốt
+            val needleBounceDeg = needleFlickAnim.value
 
             val pointerWidth = 30.dp.toPx()
             val pointerHeight = 34.dp.toPx()

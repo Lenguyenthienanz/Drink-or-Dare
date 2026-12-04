@@ -1,5 +1,19 @@
 package com.example.drinkordare.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,9 +31,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -39,6 +56,7 @@ import com.example.drinkordare.ui.theme.DeckBlue
 import com.example.drinkordare.ui.theme.InkBlack
 import com.example.drinkordare.ui.theme.SurfaceWhite
 import com.example.drinkordare.ui.theme.TextMuted
+import kotlinx.coroutines.delay
 
 @Composable
 fun HomeScreen(
@@ -48,6 +66,17 @@ fun HomeScreen(
 ) {
     val context = LocalContext.current
     val currentLang = LanguageManager.currentLanguage
+
+    val infiniteTransition = rememberInfiniteTransition(label = "home_play_pulse")
+    val playPulse by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.05f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "home_play_scale"
+    )
 
     Column(
         modifier = modifier
@@ -86,125 +115,143 @@ fun HomeScreen(
                 shadowOffset = 3.dp,
                 onClick = { LanguageManager.toggleLanguage(context) }
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(text = currentLang.flagEmoji, fontSize = 18.sp)
-                    Text(
-                        text = currentLang.code.uppercase(),
-                        color = InkBlack,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Black
-                    )
+                AnimatedContent(
+                    targetState = currentLang,
+                    transitionSpec = {
+                        (fadeIn(tween(180)) + scaleIn(initialScale = 0.85f)) togetherWith
+                            fadeOut(tween(140))
+                    },
+                    label = "lang_switch"
+                ) { lang ->
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(text = lang.flagEmoji, fontSize = 18.sp)
+                        Text(
+                            text = lang.code.uppercase(),
+                            color = InkBlack,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                    }
                 }
             }
         }
 
         // 2. Banner chính màu tím nổi bật (Party Challenge)
-        TactileCard(
-            modifier = Modifier.fillMaxWidth(),
-            containerColor = BrandPurple,
-            cornerRadius = 22.dp,
-            shadowOffset = 5.dp,
-            onClick = { onSelectMode(GameModes.PARTY_CLASSIC) }
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        StaggeredSection(index = 0) {
+            TactileCard(
+                modifier = Modifier.fillMaxWidth(),
+                containerColor = BrandPurple,
+                cornerRadius = 22.dp,
+                shadowOffset = 5.dp,
+                onClick = { onSelectMode(GameModes.PARTY_CLASSIC) }
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Box(
-                        modifier = Modifier
-                            .background(SurfaceWhite.copy(alpha = 0.2f), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Box(
+                            modifier = Modifier
+                                .background(SurfaceWhite.copy(alpha = 0.2f), RoundedCornerShape(8.dp))
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = stringResource(id = R.string.home_banner_badge),
+                                color = SurfaceWhite,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = stringResource(id = R.string.home_banner_badge),
+                            text = GameModes.PARTY_CLASSIC.getTitle(currentLang),
                             color = SurfaceWhite,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Black,
+                            lineHeight = 28.sp
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = GameModes.PARTY_CLASSIC.getSubtitle(currentLang),
+                            color = SurfaceWhite.copy(alpha = 0.85f),
+                            fontSize = 12.sp
                         )
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = GameModes.PARTY_CLASSIC.getTitle(currentLang),
-                        color = SurfaceWhite,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Black,
-                        lineHeight = 28.sp
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = GameModes.PARTY_CLASSIC.getSubtitle(currentLang),
-                        color = SurfaceWhite.copy(alpha = 0.85f),
-                        fontSize = 12.sp
-                    )
-                }
 
-                TactileCard(
-                    modifier = Modifier.padding(start = 12.dp),
-                    containerColor = SurfaceWhite,
-                    cornerRadius = 14.dp,
-                    shadowOffset = 3.dp,
-                    onClick = { onSelectMode(GameModes.PARTY_CLASSIC) }
-                ) {
-                    Text(
-                        text = stringResource(id = R.string.home_play_button),
-                        color = InkBlack,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Black,
-                        modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp)
-                    )
+                    TactileCard(
+                        modifier = Modifier
+                            .padding(start = 12.dp)
+                            .graphicsLayer {
+                                scaleX = playPulse
+                                scaleY = playPulse
+                            },
+                        containerColor = SurfaceWhite,
+                        cornerRadius = 14.dp,
+                        shadowOffset = 3.dp,
+                        onClick = { onSelectMode(GameModes.PARTY_CLASSIC) }
+                    ) {
+                        Text(
+                            text = stringResource(id = R.string.home_play_button),
+                            color = InkBlack,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Black,
+                            modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp)
+                        )
+                    }
                 }
             }
         }
 
         // 3. Thẻ Luật Chơi An Toàn
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                text = stringResource(id = R.string.home_safety_title),
-                color = InkBlack,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
-            TactileCard(
-                modifier = Modifier.fillMaxWidth(),
-                containerColor = SurfaceWhite,
-                cornerRadius = 16.dp,
-                shadowOffset = 3.dp
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+        StaggeredSection(index = 1) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(id = R.string.home_safety_title),
+                    color = InkBlack,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                TactileCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = SurfaceWhite,
+                    cornerRadius = 16.dp,
+                    shadowOffset = 3.dp
                 ) {
-                    Box(
+                    Row(
                         modifier = Modifier
-                            .size(46.dp)
-                            .background(DeckBlue, RoundedCornerShape(12.dp)),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Text(text = "🛡️", fontSize = 22.sp)
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(id = R.string.home_safety_rule_1),
-                            color = InkBlack,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = stringResource(id = R.string.home_safety_rule_2),
-                            color = TextMuted,
-                            fontSize = 12.sp
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .background(DeckBlue, RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(text = "🛡️", fontSize = 22.sp)
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(id = R.string.home_safety_rule_1),
+                                color = InkBlack,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = stringResource(id = R.string.home_safety_rule_2),
+                                color = TextMuted,
+                                fontSize = 12.sp
+                            )
+                        }
                     }
                 }
             }
@@ -224,32 +271,36 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                GameModeTile(
-                    mode = GameModes.CHAOS_WHEEL,
-                    onClick = { onSelectMode(GameModes.CHAOS_WHEEL) },
-                    modifier = Modifier.weight(1f)
-                )
-                GameModeTile(
-                    mode = GameModes.CHAOS_TIME_ATTACK,
-                    onClick = { onSelectMode(GameModes.CHAOS_TIME_ATTACK) },
-                    modifier = Modifier.weight(1f)
-                )
+                StaggeredSection(index = 2, modifier = Modifier.weight(1f)) {
+                    GameModeTile(
+                        mode = GameModes.CHAOS_WHEEL,
+                        onClick = { onSelectMode(GameModes.CHAOS_WHEEL) }
+                    )
+                }
+                StaggeredSection(index = 3, modifier = Modifier.weight(1f)) {
+                    GameModeTile(
+                        mode = GameModes.CHAOS_TIME_ATTACK,
+                        onClick = { onSelectMode(GameModes.CHAOS_TIME_ATTACK) }
+                    )
+                }
             }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                GameModeTile(
-                    mode = GameModes.SPICY_COUPLES,
-                    onClick = { onSelectMode(GameModes.SPICY_COUPLES) },
-                    modifier = Modifier.weight(1f)
-                )
-                GameModeTile(
-                    mode = GameModes.MYSTERY_ROULETTE,
-                    onClick = { onSelectMode(GameModes.MYSTERY_ROULETTE) },
-                    modifier = Modifier.weight(1f)
-                )
+                StaggeredSection(index = 4, modifier = Modifier.weight(1f)) {
+                    GameModeTile(
+                        mode = GameModes.SPICY_COUPLES,
+                        onClick = { onSelectMode(GameModes.SPICY_COUPLES) }
+                    )
+                }
+                StaggeredSection(index = 5, modifier = Modifier.weight(1f)) {
+                    GameModeTile(
+                        mode = GameModes.MYSTERY_ROULETTE,
+                        onClick = { onSelectMode(GameModes.MYSTERY_ROULETTE) }
+                    )
+                }
             }
         }
 
@@ -259,6 +310,39 @@ fun HomeScreen(
             onClick = onStartClick,
             containerColor = BrandPurple
         )
+    }
+}
+
+@Composable
+private fun StaggeredSection(
+    index: Int,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val progress = remember { Animatable(0f) }
+
+    LaunchedEffect(Unit) {
+        delay(index * 45L)
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioLowBouncy,
+                stiffness = Spring.StiffnessMediumLow
+            )
+        )
+    }
+
+    val p = progress.value
+    Box(
+        modifier = modifier.graphicsLayer {
+            alpha = p.coerceIn(0f, 1f)
+            translationY = (1f - p) * 24f
+            val s = 0.94f + 0.06f * p
+            scaleX = s
+            scaleY = s
+        }
+    ) {
+        content()
     }
 }
 

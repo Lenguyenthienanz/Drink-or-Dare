@@ -1,8 +1,26 @@
 package com.example.drinkordare.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,12 +41,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.drinkordare.R
+import com.example.drinkordare.audio.GameAudioManager
 import com.example.drinkordare.data.LanguageManager
 import com.example.drinkordare.model.ChallengeCard
 import com.example.drinkordare.ui.theme.BrandPurple
@@ -36,6 +57,8 @@ import com.example.drinkordare.ui.theme.DeckCoral
 import com.example.drinkordare.ui.theme.InkBlack
 import com.example.drinkordare.ui.theme.SurfaceWhite
 import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.sin
 
 @Composable
 fun PlayingCardView(
@@ -45,45 +68,130 @@ fun PlayingCardView(
     onFlipFinished: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    var showCardBack by remember { mutableStateOf(!revealImmediately && card != null) }
-    val currentLang = LanguageManager.currentLanguage
+    AnimatedContent(
+        targetState = card,
+        contentKey = { it?.id },
+        transitionSpec = {
+            (slideInHorizontally(
+                animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+                initialOffsetX = { fullWidth -> fullWidth / 3 }
+            ) + fadeIn(animationSpec = tween(260)) + scaleIn(
+                initialScale = 0.92f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy)
+            )) togetherWith (slideOutHorizontally(
+                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+                targetOffsetX = { fullWidth -> -fullWidth / 3 }
+            ) + fadeOut(animationSpec = tween(200)) + scaleOut(targetScale = 0.92f)) using
+                SizeTransform(clip = false)
+        },
+        modifier = modifier,
+        label = "playing_card_deal"
+    ) { activeCard ->
+        SinglePlayingCard(
+            card = activeCard,
+            timeLeftSeconds = timeLeftSeconds,
+            revealImmediately = revealImmediately,
+            onFlipFinished = onFlipFinished,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
 
-    LaunchedEffect(card?.id, card, revealImmediately) {
-        if (card != null) {
-            if (revealImmediately) {
-                showCardBack = false
-                onFlipFinished()
-            } else {
-                showCardBack = true
-                delay(1500L)
-                showCardBack = false
-                delay(250L)
-                onFlipFinished()
-            }
+@Composable
+private fun SinglePlayingCard(
+    card: ChallengeCard?,
+    timeLeftSeconds: Int?,
+    revealImmediately: Boolean,
+    onFlipFinished: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val currentLang = LanguageManager.currentLanguage
+    val haptic = LocalHapticFeedback.current
+    var isRevealed by remember(card?.id, revealImmediately) {
+        mutableStateOf(revealImmediately || card == null)
+    }
+    val flipAnim = remember(card?.id, revealImmediately) {
+        Animatable(if (revealImmediately || card == null) 180f else 0f)
+    }
+
+    // Tự động lật sau một nhịp ngắn nếu người chơi không chạm sớm
+    LaunchedEffect(card?.id, revealImmediately) {
+        if (card == null) {
+            onFlipFinished()
+            return@LaunchedEffect
+        }
+        if (revealImmediately) {
+            isRevealed = true
+            flipAnim.snapTo(180f)
+            onFlipFinished()
         } else {
-            showCardBack = false
+            delay(750L)
+            isRevealed = true
         }
     }
 
-    val rotationY by animateFloatAsState(
-        targetValue = if (showCardBack) 180f else 0f,
-        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
-        label = "tactile_card_flip"
+    // Thực hiện animation lật 3D mượt từ 0 -> 180 độ khi isRevealed = true
+    LaunchedEffect(card?.id, isRevealed) {
+        if (card != null && isRevealed && !revealImmediately && flipAnim.value < 180f) {
+            GameAudioManager.playCardFlip()
+            flipAnim.animateTo(
+                targetValue = 180f,
+                animationSpec = tween(
+                    durationMillis = 440,
+                    easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+                )
+            )
+            onFlipFinished()
+        }
+    }
+
+    val flipAngle = flipAnim.value
+    val isShowingBack = flipAngle < 90f
+    // Khi vượt 90 độ, chuyển từ +90 về -90 -> 0 để lật liên tục 180 độ như thẻ bài thật
+    val renderedRotationY = if (isShowingBack) flipAngle else flipAngle - 180f
+    val flipLiftScale = 1f + 0.055f * sin((flipAngle / 180f) * PI.toFloat())
+
+    val infiniteTransition = rememberInfiniteTransition(label = "card_back_pulse")
+    val backIconScale by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.09f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "back_icon_pulse"
     )
 
-    val isShowingBack = rotationY >= 90f
-    val renderedRotationY = if (isShowingBack) 180f - rotationY else rotationY
+    val isUrgent = timeLeftSeconds != null && timeLeftSeconds <= 5
+    val timerScale by animateFloatAsState(
+        targetValue = if (isUrgent && timeLeftSeconds!! % 2 == 1) 1.12f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "timer_urgency_scale"
+    )
+    val timerColor by animateColorAsState(
+        targetValue = if (isUrgent) DeckCoral else BrandPurple,
+        animationSpec = tween(durationMillis = 250),
+        label = "timer_urgency_color"
+    )
 
     TactileCard(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
-                this.rotationY = renderedRotationY
-                cameraDistance = 12f * density
+                rotationY = renderedRotationY
+                scaleX = flipLiftScale
+                scaleY = flipLiftScale
+                cameraDistance = 14f * density
             },
         containerColor = if (isShowingBack) BrandPurple else SurfaceWhite,
         cornerRadius = 24.dp,
-        shadowOffset = 6.dp
+        shadowOffset = 6.dp,
+        onClick = if (isShowingBack && card != null && !isRevealed) {
+            {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                isRevealed = true
+            }
+        } else null
     ) {
         if (isShowingBack) {
             Column(
@@ -93,7 +201,14 @@ fun PlayingCardView(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Text(text = "🎴", fontSize = 44.sp)
+                Text(
+                    text = "🎴",
+                    fontSize = 46.sp,
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = backIconScale
+                        scaleY = backIconScale
+                    }
+                )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     text = "DRINK OR DARE",
@@ -105,7 +220,7 @@ fun PlayingCardView(
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = stringResource(id = R.string.tap_to_reveal),
-                    color = SurfaceWhite.copy(alpha = 0.85f),
+                    color = SurfaceWhite.copy(alpha = 0.88f),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -118,7 +233,6 @@ fun PlayingCardView(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                // Nhãn bộ bài bo tròn màu sắc tươi sáng
                 Box(
                     modifier = Modifier
                         .background(
@@ -141,9 +255,13 @@ fun PlayingCardView(
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         text = "⏱ ${timeLeftSeconds}s",
-                        color = if (timeLeftSeconds <= 5) DeckCoral else BrandPurple,
+                        color = timerColor,
                         fontSize = 18.sp,
-                        fontWeight = FontWeight.Black
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = timerScale
+                            scaleY = timerScale
+                        }
                     )
                 }
 
