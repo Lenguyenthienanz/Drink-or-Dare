@@ -1,5 +1,6 @@
 package com.example.drinkordare.ui.screens
 
+import android.app.Activity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -33,6 +34,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.platform.LocalContext
+import com.example.drinkordare.ads.AdMobManager
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -97,6 +100,9 @@ fun GameScreen(
     onFinishGame: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val activity = context as? Activity
+
     AnimatedContent(
         targetState = engine.secretRoundManager.isSecretRoundActive,
         transitionSpec = {
@@ -118,6 +124,9 @@ fun GameScreen(
                 playerName = engine.currentPlayer?.name ?: "",
                 onComplete = { points ->
                     engine.completeSecretChallenge(points)
+                    if (engine.shouldShowInterstitial() && activity != null) {
+                        AdMobManager.showInterstitial(activity) {}
+                    }
                 },
                 onSkip = {
                     engine.skipSecretChallenge()
@@ -139,6 +148,8 @@ private fun MainGameContent(
     onBackToHome: () -> Unit,
     onFinishGame: () -> Unit
 ) {
+    val context = LocalContext.current
+    val activity = context as? Activity
     val currentPlayer = engine.currentPlayer
     val currentCard = engine.currentCard
     val currentLang = LanguageManager.currentLanguage
@@ -761,6 +772,9 @@ private fun MainGameContent(
                                 enabled = true,
                                 onClick = {
                                     engine.completeCurrentChallenge()
+                                    if (engine.shouldShowInterstitial() && activity != null) {
+                                        AdMobManager.showInterstitial(activity) {}
+                                    }
                                     if (isChaosWheelMode) {
                                         resetToNextChaosRound()
                                     }

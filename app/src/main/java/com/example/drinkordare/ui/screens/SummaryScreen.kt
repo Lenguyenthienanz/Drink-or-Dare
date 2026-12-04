@@ -1,5 +1,6 @@
 package com.example.drinkordare.ui.screens
 
+import android.app.Activity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -35,11 +36,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.drinkordare.R
+import com.example.drinkordare.ads.AdMobManager
 import com.example.drinkordare.audio.GameAudioManager
 import com.example.drinkordare.model.Player
 import com.example.drinkordare.ui.components.ConfettiBurstOverlay
@@ -63,10 +66,13 @@ fun SummaryScreen(
 ) {
     val rankedPlayers = remember(players) { players.sortedByDescending { it.score } }
     var animateScores by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val activity = context as? Activity
 
     LaunchedEffect(Unit) {
         animateScores = true
         GameAudioManager.playCelebrationFanfare()
+        AdMobManager.loadRewarded(context)
     }
 
     val infiniteTransition = rememberInfiniteTransition(label = "champion_pulse")
@@ -130,6 +136,18 @@ fun SummaryScreen(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                NeonButton(
+                    text = "🎁 WATCH AD FOR +2 BONUS TOKENS",
+                    onClick = {
+                        if (activity != null) {
+                            AdMobManager.showRewarded(activity) {
+                                // Rewarded successfully
+                            }
+                        }
+                    },
+                    isPrimaryGradient = false,
+                    accentColor = NeonAmber
+                )
                 NeonButton(
                     text = stringResource(id = R.string.summary_play_again),
                     onClick = onPlayAgain,

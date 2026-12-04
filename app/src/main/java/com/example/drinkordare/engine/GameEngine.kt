@@ -54,6 +54,11 @@ class GameEngine {
     var roundCount by mutableIntStateOf(0)
         private set
 
+    var completedRoundsCount by mutableIntStateOf(0)
+        private set
+
+    fun shouldShowInterstitial(): Boolean = completedRoundsCount > 0 && completedRoundsCount % 5 == 0
+
     private var availableCards: MutableList<ChallengeCard> = mutableListOf()
     private val usedCardIds: MutableSet<String> = mutableSetOf()
 
@@ -64,6 +69,7 @@ class GameEngine {
         players = newPlayers
         currentPlayerIndex = 0
         roundCount = 0
+        completedRoundsCount = 0
         isGameOver = false
         statusMessage = null
         secretRoundManager.reset()
@@ -131,6 +137,7 @@ class GameEngine {
             .toMutableList()
         usedCardIds.clear()
         roundCount = 1
+        completedRoundsCount = 0
         isGameOver = false
         statusMessage = null
         secretRoundManager.reset()
@@ -169,6 +176,7 @@ class GameEngine {
         val card = currentCard ?: return
 
         val earnedPoints = currentGameMode.calculatePoints(card, isTimeAttackEnabled)
+        completedRoundsCount++
 
         players = players.mapIndexed { index, player ->
             if (index == currentPlayerIndex) {
@@ -244,6 +252,7 @@ class GameEngine {
 
     fun completeSecretChallenge(earnedPoints: Int) {
         val activePlayer = currentPlayer ?: return
+        completedRoundsCount++
         players = players.mapIndexed { index, player ->
             if (index == currentPlayerIndex) {
                 player.copy(score = player.score + earnedPoints)

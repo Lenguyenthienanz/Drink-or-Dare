@@ -1,5 +1,7 @@
 package com.example.drinkordare.ui.screens
 
+import com.example.drinkordare.ui.components.AdBannerView
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -310,6 +312,9 @@ fun HomeScreen(
             onClick = onStartClick,
             containerColor = BrandPurple
         )
+
+        Spacer(modifier = Modifier.height(8.dp))
+        AdBannerView()
     }
 }
 
