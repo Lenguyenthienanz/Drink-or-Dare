@@ -29,7 +29,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.drinkordare.audio.GameAudioManager
 import com.example.drinkordare.data.LanguageManager
 import com.example.drinkordare.engine.GameModes
 import com.example.drinkordare.model.Player
@@ -60,11 +59,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        GameAudioManager.release()
     }
 }
 

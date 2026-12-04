@@ -111,6 +111,13 @@ fun SpinningWheelView(
     val coroutineScope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     var lastTickSlice by remember { mutableIntStateOf(-1) }
+    val textPaint = remember {
+        Paint().apply {
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+            isAntiAlias = true
+        }
+    }
 
     val infiniteTransition = rememberInfiniteTransition(label = "wheel_idle_pulse")
     val idleHubPulse by infiniteTransition.animateFloat(
@@ -299,14 +306,9 @@ fun SpinningWheelView(
                         players.size > 5 -> 0.11f
                         else -> 0.13f
                     }
-                    val textPaint = Paint().apply {
-                        this.color = SurfaceWhite.toArgb()
-                        this.textSize = (outerRadius * sizeFactor).coerceIn(20f, 40f)
-                        this.typeface = Typeface.DEFAULT_BOLD
-                        this.textAlign = Paint.Align.CENTER
-                        this.isAntiAlias = true
-                        setShadowLayer(4f, 0f, 2f, InkBlack.toArgb())
-                    }
+                    textPaint.color = SurfaceWhite.toArgb()
+                    textPaint.textSize = (outerRadius * sizeFactor).coerceIn(20f, 40f)
+                    textPaint.setShadowLayer(4f, 0f, 2f, InkBlack.toArgb())
 
                     val maxChars = if (players.size > 7) 8 else 11
                     val displayName = if (player.name.length > maxChars) {
