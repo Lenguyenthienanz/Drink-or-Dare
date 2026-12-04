@@ -15,16 +15,22 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.drinkordare.audio.GameAudioManager
 import com.example.drinkordare.data.LanguageManager
-import com.example.drinkordare.engine.GameEngine
 import com.example.drinkordare.engine.GameModes
 import com.example.drinkordare.model.Player
 import com.example.drinkordare.ui.screens.DeckSelectionScreen
@@ -34,14 +40,8 @@ import com.example.drinkordare.ui.screens.PlayerSetupScreen
 import com.example.drinkordare.ui.screens.SummaryScreen
 import com.example.drinkordare.ui.theme.BackgroundBlack
 import com.example.drinkordare.ui.theme.DrinkOrDareTheme
-
-private enum class AppScreen {
-    HOME,
-    PLAYER_SETUP,
-    DECK_SELECTION,
-    GAME,
-    SUMMARY
-}
+import com.example.drinkordare.viewmodel.AppScreen
+import com.example.drinkordare.viewmodel.GameViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,21 +61,64 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        GameAudioManager.release()
+    }
 }
 
 @Composable
 private fun DrinkOrDareAppRoot(modifier: Modifier = Modifier) {
-    val engine = remember { GameEngine() }
-    var currentScreen by remember { mutableStateOf(AppScreen.HOME) }
+    val viewModel: GameViewModel = viewModel()
+    val engine = viewModel.engine
+    var currentScreen by remember { mutableStateOf(viewModel.currentScreen) }
+    var showExitDialog by remember { mutableStateOf(false) }
+
+    fun navigateTo(screen: AppScreen) {
+        viewModel.navigateTo(screen)
+        currentScreen = screen
+    }
 
     BackHandler(enabled = currentScreen != AppScreen.HOME) {
-        currentScreen = when (currentScreen) {
-            AppScreen.HOME -> AppScreen.HOME
-            AppScreen.PLAYER_SETUP -> AppScreen.HOME
-            AppScreen.DECK_SELECTION -> AppScreen.PLAYER_SETUP
-            AppScreen.GAME -> AppScreen.HOME
-            AppScreen.SUMMARY -> AppScreen.HOME
+        if (currentScreen == AppScreen.GAME) {
+            showExitDialog = true
+        } else {
+            navigateTo(
+                when (currentScreen) {
+                    AppScreen.HOME -> AppScreen.HOME
+                    AppScreen.PLAYER_SETUP -> AppScreen.HOME
+                    AppScreen.DECK_SELECTION -> AppScreen.PLAYER_SETUP
+                    AppScreen.GAME -> AppScreen.HOME
+                    AppScreen.SUMMARY -> AppScreen.HOME
+                }
+            )
         }
+    }
+
+    if (showExitDialog) {
+        AlertDialog(
+            onDismissRequest = { showExitDialog = false },
+            title = { Text(stringResource(id = R.string.exit_dialog_title)) },
+            text = { Text(stringResource(id = R.string.exit_dialog_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showExitDialog = false
+                        navigateTo(AppScreen.HOME)
+                    }
+                ) {
+                    Text(stringResource(id = R.string.exit_dialog_confirm), color = Color.Red, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showExitDialog = false }
+                ) {
+                    Text(stringResource(id = R.string.exit_dialog_dismiss))
+                }
+            }
+        )
     }
 
     AnimatedContent(
@@ -107,10 +150,10 @@ private fun DrinkOrDareAppRoot(modifier: Modifier = Modifier) {
         when (screen) {
             AppScreen.HOME -> {
                 HomeScreen(
-                    onStartClick = { currentScreen = AppScreen.PLAYER_SETUP },
+                    onStartClick = { navigateTo(AppScreen.PLAYER_SETUP) },
                     onSelectMode = { mode ->
-                        engine.selectGameMode(mode)
-                        currentScreen = AppScreen.PLAYER_SETUP
+                        viewModel.selectMode(mode)
+                        navigateTo(AppScreen.PLAYER_SETUP)
                     }
                 )
             }
@@ -123,14 +166,14 @@ private fun DrinkOrDareAppRoot(modifier: Modifier = Modifier) {
                     },
                     minPlayers = engine.currentGameMode.minPlayers,
                     continueLabel = if (isChaosWheelMode) stringResource(id = R.string.start_game) else null,
-                    onBackToHome = { currentScreen = AppScreen.HOME },
+                    onBackToHome = { navigateTo(AppScreen.HOME) },
                     onContinue = { updatedPlayers ->
-                        engine.setPlayers(updatedPlayers)
+                        viewModel.setPlayers(updatedPlayers)
                         if (isChaosWheelMode) {
-                            engine.startGame()
-                            currentScreen = AppScreen.GAME
+                            viewModel.startGame()
+                            navigateTo(AppScreen.GAME)
                         } else {
-                            currentScreen = AppScreen.DECK_SELECTION
+                            navigateTo(AppScreen.DECK_SELECTION)
                         }
                     }
                 )
@@ -142,17 +185,17 @@ private fun DrinkOrDareAppRoot(modifier: Modifier = Modifier) {
                     initialDifficulty = engine.selectedDifficulty,
                     initialTimeAttack = engine.isTimeAttackEnabled,
                     initialTotalRounds = engine.totalRounds,
-                    onBack = { currentScreen = AppScreen.PLAYER_SETUP },
-                    onBackToHome = { currentScreen = AppScreen.HOME },
+                    onBack = { navigateTo(AppScreen.PLAYER_SETUP) },
+                    onBackToHome = { navigateTo(AppScreen.HOME) },
                     onStartMatch = { decks, difficulty, timeAttack, totalRounds ->
-                        engine.updateGameConfig(
+                        viewModel.updateConfig(
                             decks = decks,
                             difficulty = difficulty,
                             timeAttack = timeAttack,
                             roundsLimit = totalRounds
                         )
-                        engine.startGame()
-                        currentScreen = AppScreen.GAME
+                        viewModel.startGame()
+                        navigateTo(AppScreen.GAME)
                     }
                 )
             }
@@ -160,8 +203,8 @@ private fun DrinkOrDareAppRoot(modifier: Modifier = Modifier) {
             AppScreen.GAME -> {
                 GameScreen(
                     engine = engine,
-                    onBackToHome = { currentScreen = AppScreen.HOME },
-                    onFinishGame = { currentScreen = AppScreen.SUMMARY }
+                    onBackToHome = { showExitDialog = true },
+                    onFinishGame = { navigateTo(AppScreen.SUMMARY) }
                 )
             }
 
@@ -172,11 +215,11 @@ private fun DrinkOrDareAppRoot(modifier: Modifier = Modifier) {
                         val resetPlayers = engine.players.map {
                             it.copy(score = 0, skipsRemaining = 2, replacesRemaining = 2)
                         }
-                        engine.setPlayers(resetPlayers)
-                        engine.startGame()
-                        currentScreen = AppScreen.GAME
+                        viewModel.setPlayers(resetPlayers)
+                        viewModel.startGame()
+                        navigateTo(AppScreen.GAME)
                     },
-                    onBackToHome = { currentScreen = AppScreen.HOME }
+                    onBackToHome = { navigateTo(AppScreen.HOME) }
                 )
             }
         }

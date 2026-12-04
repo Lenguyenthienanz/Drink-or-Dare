@@ -72,6 +72,12 @@
     <string name="secret_round_prompt">Pick 1 of the 6 secret cards!</string>
     <string name="secret_card_back_label">SECRET</string>
 
+    <!-- Exit Dialog -->
+    <string name="exit_dialog_title">Exit Match?</string>
+    <string name="exit_dialog_message">Are you sure you want to exit? Current match progress will be lost.</string>
+    <string name="exit_dialog_confirm">Exit</string>
+    <string name="exit_dialog_dismiss">Cancel</string>
+
     <!-- Summary Screen -->
     <string name="summary_winner_title">🏆 PARTY CHAMPION 🏆</string>
     <string name="summary_leaderboard">FINAL LEADERBOARD</string>

@@ -72,6 +72,12 @@
     <string name="secret_round_prompt">Chọn 1 trong 6 lá bài bí mật!</string>
     <string name="secret_card_back_label">BÍ MẬT</string>
 
+    <!-- Exit Dialog -->
+    <string name="exit_dialog_title">Thoát ván chơi?</string>
+    <string name="exit_dialog_message">Bạn có chắc muốn thoát? Tiến trình ván chơi hiện tại sẽ bị mất.</string>
+    <string name="exit_dialog_confirm">Thoát</string>
+    <string name="exit_dialog_dismiss">Hủy</string>
+
     <!-- Summary Screen -->
     <string name="summary_winner_title">🏆 NHÀ VÔ ĐỊCH TIỆC TÙNG 🏆</string>
     <string name="summary_leaderboard">BẢNG XẾP HẠNG BẮT ĐẦU</string>
