@@ -79,25 +79,37 @@ object AdMobManager {
     }
 
     fun showInterstitial(activity: Activity, onAdDismissed: () -> Unit) {
+        if (activity.isFinishing || activity.isDestroyed) {
+            Log.w(TAG, "Activity is finishing/destroyed. Not showing interstitial.")
+            activity.runOnUiThread { onAdDismissed() }
+            return
+        }
+        
         val ad = interstitialAd
         if (ad != null) {
             ad.fullScreenContentCallback = object : com.google.android.gms.ads.FullScreenContentCallback() {
                 override fun onAdDismissedFullScreenContent() {
                     interstitialAd = null
-                    onAdDismissed()
-                    loadInterstitial(activity)
+                    activity.runOnUiThread {
+                        onAdDismissed()
+                        loadInterstitial(activity)
+                    }
                 }
 
                 override fun onAdFailedToShowFullScreenContent(adError: com.google.android.gms.ads.AdError) {
                     interstitialAd = null
-                    onAdDismissed()
-                    loadInterstitial(activity)
+                    activity.runOnUiThread {
+                        onAdDismissed()
+                        loadInterstitial(activity)
+                    }
                 }
             }
             ad.show(activity)
         } else {
-            onAdDismissed()
-            loadInterstitial(activity)
+            activity.runOnUiThread {
+                onAdDismissed()
+                loadInterstitial(activity)
+            }
         }
     }
 
@@ -126,26 +138,31 @@ object AdMobManager {
     }
 
     fun showRewarded(activity: Activity, onRewardEarned: () -> Unit) {
+        if (activity.isFinishing || activity.isDestroyed) {
+            Log.w(TAG, "Activity is finishing/destroyed. Not showing rewarded ad.")
+            return
+        }
+        
         val ad = rewardedAd
         if (ad != null) {
             ad.fullScreenContentCallback = object : com.google.android.gms.ads.FullScreenContentCallback() {
                 override fun onAdDismissedFullScreenContent() {
                     rewardedAd = null
-                    loadRewarded(activity)
+                    activity.runOnUiThread { loadRewarded(activity) }
                 }
 
                 override fun onAdFailedToShowFullScreenContent(adError: com.google.android.gms.ads.AdError) {
                     rewardedAd = null
-                    loadRewarded(activity)
+                    activity.runOnUiThread { loadRewarded(activity) }
                 }
             }
             ad.show(activity) { rewardItem ->
                 Log.d(TAG, "User earned reward: ${rewardItem.amount} ${rewardItem.type}")
-                onRewardEarned()
+                activity.runOnUiThread { onRewardEarned() }
             }
         } else {
             Log.w(TAG, "Rewarded ad was not ready yet.")
-            loadRewarded(activity)
+            activity.runOnUiThread { loadRewarded(activity) }
         }
     }
 }
