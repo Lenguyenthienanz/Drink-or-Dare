@@ -6,24 +6,53 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.example.drinkordare.data.SecretCardsRepository
 import com.example.drinkordare.model.SecretChallenge
+import androidx.lifecycle.SavedStateHandle
 import kotlin.random.Random
 
-class SecretRoundManager {
+class SecretRoundManager(private val savedStateHandle: SavedStateHandle? = null) {
 
-    var isSecretRoundActive by mutableStateOf(false)
-        private set
+    var isSecretRoundActive: Boolean
+        get() = savedStateHandle?.get<Boolean>("secret_round_active") ?: _isSecretRoundActive
+        private set(value) {
+            _isSecretRoundActive = value
+            savedStateHandle?.set("secret_round_active", value)
+        }
+    private var _isSecretRoundActive by mutableStateOf(false)
 
-    var currentSecretCards by mutableStateOf<List<SecretChallenge>>(emptyList())
-        private set
+    var currentSecretCards: List<SecretChallenge>
+        get() = savedStateHandle?.get<List<SecretChallenge>>("secret_current_cards") ?: _currentSecretCards
+        private set(value) {
+            _currentSecretCards = value
+            savedStateHandle?.set("secret_current_cards", value)
+        }
+    private var _currentSecretCards by mutableStateOf<List<SecretChallenge>>(emptyList())
 
-    var selectedCardIndex by mutableStateOf<Int?>(null)
-        private set
+    var selectedCardIndex: Int?
+        get() = savedStateHandle?.get<Int>("secret_selected_index") ?: _selectedCardIndex
+        private set(value) {
+            _selectedCardIndex = value
+            savedStateHandle?.set("secret_selected_index", value)
+        }
+    private var _selectedCardIndex by mutableStateOf<Int?>(null)
 
     val selectedSecretChallenge: SecretChallenge?
         get() = selectedCardIndex?.let { currentSecretCards.getOrNull(it) }
 
-    private var turnsCompletedCount by mutableIntStateOf(0)
-    private var nextTargetTurns by mutableIntStateOf(Random.nextInt(3, 7))
+    private var turnsCompletedCount: Int
+        get() = savedStateHandle?.get<Int>("secret_turns_completed") ?: _turnsCompletedCount
+        set(value) {
+            _turnsCompletedCount = value
+            savedStateHandle?.set("secret_turns_completed", value)
+        }
+    private var _turnsCompletedCount by mutableIntStateOf(0)
+
+    private var nextTargetTurns: Int
+        get() = savedStateHandle?.get<Int>("secret_next_target") ?: _nextTargetTurns
+        set(value) {
+            _nextTargetTurns = value
+            savedStateHandle?.set("secret_next_target", value)
+        }
+    private var _nextTargetTurns by mutableIntStateOf(Random.nextInt(3, 7))
 
     fun onNormalTurnCompleted(): Boolean {
         if (isSecretRoundActive) return false

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.util.Log
 import com.example.drinkordare.BuildConfig
+import com.example.drinkordare.util.findActivity
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
@@ -78,10 +79,11 @@ object AdMobManager {
         )
     }
 
-    fun showInterstitial(activity: Activity, onAdDismissed: () -> Unit) {
-        if (activity.isFinishing || activity.isDestroyed) {
-            Log.w(TAG, "Activity is finishing/destroyed. Not showing interstitial.")
-            activity.runOnUiThread { onAdDismissed() }
+    fun showInterstitial(context: Context, onAdDismissed: () -> Unit) {
+        val activity = context.findActivity()
+        if (activity == null || activity.isFinishing || activity.isDestroyed) {
+            Log.w(TAG, "Activity is finishing/destroyed or null. Not showing interstitial.")
+            activity?.runOnUiThread { onAdDismissed() } ?: onAdDismissed()
             return
         }
         
@@ -137,9 +139,11 @@ object AdMobManager {
         )
     }
 
-    fun showRewarded(activity: Activity, onRewardEarned: () -> Unit) {
-        if (activity.isFinishing || activity.isDestroyed) {
-            Log.w(TAG, "Activity is finishing/destroyed. Not showing rewarded ad.")
+    fun showRewarded(context: Context, onRewardEarned: () -> Unit, onFailed: () -> Unit = {}) {
+        val activity = context.findActivity()
+        if (activity == null || activity.isFinishing || activity.isDestroyed) {
+            Log.w(TAG, "Activity is finishing/destroyed or null. Not showing rewarded ad.")
+            activity?.runOnUiThread { onFailed() } ?: onFailed()
             return
         }
         
@@ -153,7 +157,10 @@ object AdMobManager {
 
                 override fun onAdFailedToShowFullScreenContent(adError: com.google.android.gms.ads.AdError) {
                     rewardedAd = null
-                    activity.runOnUiThread { loadRewarded(activity) }
+                    activity.runOnUiThread {
+                        onFailed()
+                        loadRewarded(activity)
+                    }
                 }
             }
             ad.show(activity) { rewardItem ->
@@ -162,7 +169,10 @@ object AdMobManager {
             }
         } else {
             Log.w(TAG, "Rewarded ad was not ready yet.")
-            activity.runOnUiThread { loadRewarded(activity) }
+            activity.runOnUiThread {
+                onFailed()
+                loadRewarded(activity)
+            }
         }
     }
 }

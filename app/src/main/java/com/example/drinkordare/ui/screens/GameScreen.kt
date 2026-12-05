@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.platform.LocalContext
@@ -45,6 +46,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -84,6 +86,7 @@ import com.example.drinkordare.ui.theme.InkBlack
 import com.example.drinkordare.ui.theme.SurfaceWhite
 import com.example.drinkordare.ui.theme.TextMuted
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.random.Random
 
 private enum class ChaosWheelPhase {
@@ -115,7 +118,7 @@ fun GameScreen(
                 fadeIn(tween(280)) togetherWith fadeOut(tween(220))
             }
         },
-        modifier = modifier,
+        modifier = modifier.safeDrawingPadding(),
         label = "secret_round_transition"
     ) { isSecretActive ->
         if (isSecretActive) {
@@ -159,6 +162,7 @@ private fun MainGameContent(
     var isCardRevealed by remember(engine.roundCount, currentCard?.id) {
         mutableStateOf(false)
     }
+    var actionLocked by remember { mutableStateOf(false) }
 
     var challengeInput by remember { mutableStateOf("") }
     var selectedPoints by remember { mutableIntStateOf(20) }
@@ -176,6 +180,13 @@ private fun MainGameContent(
         targetPlayerIndex = null
         landedPlayer = null
         wheelPhase = ChaosWheelPhase.SPIN
+    }
+
+    LaunchedEffect(actionLocked) {
+        if (actionLocked) {
+            delay(500)
+            actionLocked = false
+        }
     }
 
     fun triggerWheelSpin() {
@@ -769,8 +780,10 @@ private fun MainGameContent(
                                 badge = "✓",
                                 label = stringResource(id = R.string.action_done, cardPoints),
                                 barColor = DeckGreen,
-                                enabled = true,
+                                enabled = !actionLocked,
                                 onClick = {
+                                    if (actionLocked) return@ActionChoiceBar
+                                    actionLocked = true
                                     engine.completeCurrentChallenge()
                                     if (engine.shouldShowInterstitial() && activity != null) {
                                         AdMobManager.showInterstitial(activity) {}
@@ -785,16 +798,22 @@ private fun MainGameContent(
                                     badge = "↻",
                                     label = "${stringResource(id = R.string.action_replace)} (${currentPlayer?.replacesRemaining ?: 0})",
                                     barColor = DeckAmber,
-                                    enabled = (currentPlayer?.replacesRemaining ?: 0) > 0,
-                                    onClick = { engine.replaceCurrentCard() }
+                                    enabled = (!actionLocked) && (currentPlayer?.replacesRemaining ?: 0) > 0,
+                                    onClick = { 
+                                        if (actionLocked) return@ActionChoiceBar
+                                        actionLocked = true
+                                        engine.replaceCurrentCard() 
+                                    }
                                 )
                             }
                             ActionChoiceBar(
                                 badge = "⏭",
                                 label = "${stringResource(id = R.string.action_skip)} (${currentPlayer?.skipsRemaining ?: 0})",
                                 barColor = DeckCoral,
-                                enabled = (currentPlayer?.skipsRemaining ?: 0) > 0,
+                                enabled = (!actionLocked) && (currentPlayer?.skipsRemaining ?: 0) > 0,
                                 onClick = {
+                                    if (actionLocked) return@ActionChoiceBar
+                                    actionLocked = true
                                     val skipped = engine.skipCurrentChallenge()
                                     if (skipped && isChaosWheelMode) {
                                         resetToNextChaosRound()

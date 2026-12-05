@@ -207,7 +207,7 @@ private fun DrinkOrDareAppRoot(modifier: Modifier = Modifier) {
                     players = engine.players,
                     onPlayAgain = {
                         val resetPlayers = engine.players.map {
-                            it.copy(score = 0, skipsRemaining = 2, replacesRemaining = 2)
+                            it.copy(score = 0)
                         }
                         viewModel.setPlayers(resetPlayers)
                         viewModel.startGame()

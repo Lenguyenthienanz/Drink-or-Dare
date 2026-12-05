@@ -20,7 +20,7 @@ class GameViewModel(
     private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
-    val engine = GameEngine()
+    val engine = GameEngine(savedStateHandle)
 
     var currentScreen: AppScreen
         get() = savedStateHandle.get<String>("current_screen")?.let {

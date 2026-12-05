@@ -1,6 +1,7 @@
 package com.example.drinkordare.ui.screens
 
 import android.app.Activity
+import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -140,9 +141,15 @@ fun SummaryScreen(
                     text = "🎁 WATCH AD FOR +2 BONUS TOKENS",
                     onClick = {
                         if (activity != null) {
-                            AdMobManager.showRewarded(activity) {
-                                // Rewarded successfully
-                            }
+                            AdMobManager.showRewarded(
+                                context = activity,
+                                onRewardEarned = {
+                                    Toast.makeText(context, "Bonus +2 Tokens Unlocked!", Toast.LENGTH_SHORT).show()
+                                },
+                                onFailed = {
+                                    Toast.makeText(context, "Failed to load ad. Check connection.", Toast.LENGTH_SHORT).show()
+                                }
+                            )
                         }
                     },
                     isPrimaryGradient = false,

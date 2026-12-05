@@ -13,40 +13,92 @@ import com.example.drinkordare.model.DifficultyLevel
 import com.example.drinkordare.model.Player
 import kotlin.random.Random
 
-class GameEngine {
+import androidx.lifecycle.SavedStateHandle
+
+class GameEngine(private val savedStateHandle: SavedStateHandle? = null) {
 
     @set:JvmName("setPlayersInternal")
-    var players by mutableStateOf<List<Player>>(emptyList())
-        private set
+    var players: List<Player>
+        get() = savedStateHandle?.get<List<Player>>("engine_players") ?: _players
+        private set(value) {
+            _players = value
+            savedStateHandle?.set("engine_players", value)
+        }
+    private var _players by mutableStateOf<List<Player>>(emptyList())
 
-    val secretRoundManager = SecretRoundManager()
+    val secretRoundManager = SecretRoundManager(savedStateHandle)
 
-    var currentGameMode by mutableStateOf<GameMode>(GameModes.PARTY_CLASSIC)
-        private set
+    var currentGameMode: GameMode
+        get() = savedStateHandle?.get<String>("engine_game_mode")?.let { GameModes.getById(it) } ?: _currentGameMode
+        private set(value) {
+            _currentGameMode = value
+            savedStateHandle?.set("engine_game_mode", value.id)
+        }
+    private var _currentGameMode by mutableStateOf<GameMode>(GameModes.PARTY_CLASSIC)
 
-    var currentPlayerIndex by mutableIntStateOf(0)
-        private set
+    var currentPlayerIndex: Int
+        get() = savedStateHandle?.get<Int>("engine_current_player_index") ?: _currentPlayerIndex
+        private set(value) {
+            _currentPlayerIndex = value
+            savedStateHandle?.set("engine_current_player_index", value)
+        }
+    private var _currentPlayerIndex by mutableIntStateOf(0)
 
-    var currentCard by mutableStateOf<ChallengeCard?>(null)
-        private set
+    var currentCard: ChallengeCard?
+        get() = savedStateHandle?.get<ChallengeCard>("engine_current_card") ?: _currentCard
+        private set(value) {
+            _currentCard = value
+            savedStateHandle?.set("engine_current_card", value)
+        }
+    private var _currentCard by mutableStateOf<ChallengeCard?>(null)
 
-    var selectedDecks by mutableStateOf(setOf(DeckType.TRUTH, DeckType.DARE))
-        private set
+    var selectedDecks: Set<DeckType>
+        get() = savedStateHandle?.get<List<DeckType>>("engine_selected_decks")?.toSet() ?: _selectedDecks
+        private set(value) {
+            _selectedDecks = value
+            savedStateHandle?.set("engine_selected_decks", value.toList())
+        }
+    private var _selectedDecks by mutableStateOf(setOf(DeckType.TRUTH, DeckType.DARE))
 
-    var selectedDifficulty by mutableStateOf(DifficultyLevel.NORMAL)
-        private set
+    var selectedDifficulty: DifficultyLevel
+        get() = savedStateHandle?.get<DifficultyLevel>("engine_selected_difficulty") ?: _selectedDifficulty
+        private set(value) {
+            _selectedDifficulty = value
+            savedStateHandle?.set("engine_selected_difficulty", value)
+        }
+    private var _selectedDifficulty by mutableStateOf(DifficultyLevel.NORMAL)
 
-    var isTimeAttackEnabled by mutableStateOf(false)
-        private set
+    var isTimeAttackEnabled: Boolean
+        get() = savedStateHandle?.get<Boolean>("engine_is_time_attack_enabled") ?: _isTimeAttackEnabled
+        private set(value) {
+            _isTimeAttackEnabled = value
+            savedStateHandle?.set("engine_is_time_attack_enabled", value)
+        }
+    private var _isTimeAttackEnabled by mutableStateOf(false)
 
-    var timeAttackSeconds by mutableIntStateOf(20)
-        private set
+    var timeAttackSeconds: Int
+        get() = savedStateHandle?.get<Int>("engine_time_attack_seconds") ?: _timeAttackSeconds
+        private set(value) {
+            _timeAttackSeconds = value
+            savedStateHandle?.set("engine_time_attack_seconds", value)
+        }
+    private var _timeAttackSeconds by mutableIntStateOf(20)
 
-    var totalRounds by mutableIntStateOf(15) // -1 for Unlimited
-        private set
+    var totalRounds: Int
+        get() = savedStateHandle?.get<Int>("engine_total_rounds") ?: _totalRounds
+        private set(value) {
+            _totalRounds = value
+            savedStateHandle?.set("engine_total_rounds", value)
+        }
+    private var _totalRounds by mutableIntStateOf(15) // -1 for Unlimited
 
-    var isGameOver by mutableStateOf(false)
-        private set
+    var isGameOver: Boolean
+        get() = savedStateHandle?.get<Boolean>("engine_is_game_over") ?: _isGameOver
+        private set(value) {
+            _isGameOver = value
+            savedStateHandle?.set("engine_is_game_over", value)
+        }
+    private var _isGameOver by mutableStateOf(false)
 
     var statusMessage by mutableStateOf<String?>(null)
         private set
