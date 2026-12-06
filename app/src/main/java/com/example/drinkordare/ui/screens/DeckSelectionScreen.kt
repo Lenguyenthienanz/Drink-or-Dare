@@ -1,14 +1,6 @@
 package com.example.drinkordare.ui.screens
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -31,46 +22,48 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.drinkordare.R
+import com.example.drinkordare.audio.GameAudioManager
 import com.example.drinkordare.data.LanguageManager
 import com.example.drinkordare.model.DeckType
 import com.example.drinkordare.model.DifficultyLevel
-import com.example.drinkordare.ui.components.NeonButton
-import com.example.drinkordare.ui.theme.BackgroundBlack
-import com.example.drinkordare.ui.theme.CardDark
-import com.example.drinkordare.ui.theme.NeonAmber
-import com.example.drinkordare.ui.theme.NeonCyan
-import com.example.drinkordare.ui.theme.NeonPink
-import com.example.drinkordare.ui.theme.NeonPurple
-import com.example.drinkordare.ui.theme.TextPrimary
-import com.example.drinkordare.ui.theme.TextSecondary
+import com.example.drinkordare.ui.components.TactileButton
+import com.example.drinkordare.ui.components.TactileCard
+import com.example.drinkordare.ui.theme.BackgroundCream
+import com.example.drinkordare.ui.theme.BrandPurple
+import com.example.drinkordare.ui.theme.DeckAmber
+import com.example.drinkordare.ui.theme.DeckGreen
+import com.example.drinkordare.ui.theme.InkBlack
+import com.example.drinkordare.ui.theme.SurfaceWhite
+import com.example.drinkordare.ui.theme.TextMuted
 
 @Composable
 fun DeckSelectionScreen(
     initialDecks: Set<DeckType>,
     initialDifficulty: DifficultyLevel,
     initialTimeAttack: Boolean,
+    timeAttackSeconds: Int = 20,
     initialTotalRounds: Int = 15,
     onBack: () -> Unit,
     onBackToHome: () -> Unit,
     onStartMatch: (Set<DeckType>, DifficultyLevel, Boolean, Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var selectedDecks by remember { mutableStateOf(initialDecks) }
-    var selectedDifficulty by remember { mutableStateOf(initialDifficulty) }
-    var timeAttackEnabled by remember { mutableStateOf(initialTimeAttack) }
-    var selectedTotalRounds by remember { mutableIntStateOf(initialTotalRounds) }
+    var selectedDecks by remember(initialDecks) { mutableStateOf(initialDecks) }
+    var selectedDifficulty by remember(initialDifficulty) { mutableStateOf(initialDifficulty) }
+    var timeAttackEnabled by remember(initialTimeAttack) { mutableStateOf(initialTimeAttack) }
+    var selectedTotalRounds by remember(initialTotalRounds) { mutableIntStateOf(initialTotalRounds) }
     val currentLang = LanguageManager.currentLanguage
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(BackgroundBlack)
+            .background(BackgroundCream)
             .padding(20.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
@@ -84,115 +77,110 @@ fun DeckSelectionScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = stringResource(id = R.string.back_to_players),
-                    color = NeonCyan,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clickable { onBack() }
-                        .padding(vertical = 6.dp)
-                )
-                Text(
-                    text = stringResource(id = R.string.back_to_home),
-                    color = TextSecondary,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clickable { onBackToHome() }
-                        .padding(vertical = 6.dp)
-                )
+                TactileCard(
+                    containerColor = SurfaceWhite,
+                    cornerRadius = 12.dp,
+                    shadowOffset = 2.dp,
+                    onClick = {
+                        GameAudioManager.playButtonClick()
+                        onBack()
+                    }
+                ) {
+                    Text(
+                        text = stringResource(id = R.string.back_to_players),
+                        color = InkBlack,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                    )
+                }
+                TactileCard(
+                    containerColor = SurfaceWhite,
+                    cornerRadius = 12.dp,
+                    shadowOffset = 2.dp,
+                    onClick = {
+                        GameAudioManager.playButtonClick()
+                        onBackToHome()
+                    }
+                ) {
+                    Text(
+                        text = stringResource(id = R.string.back_to_home),
+                        color = TextMuted,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = stringResource(id = R.string.deck_select_modes),
-                color = TextPrimary,
-                fontSize = 22.sp,
+                color = InkBlack,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.Black,
-                letterSpacing = 1.5.sp
+                letterSpacing = 1.sp
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            DeckType.entries.forEach { deck ->
-                val isSelected = deck in selectedDecks
-                val borderColor by animateColorAsState(
-                    targetValue = if (isSelected) deck.accentColor else NeonPurple.copy(alpha = 0.25f),
-                    animationSpec = tween(180),
-                    label = "deck_border_color"
-                )
-                val borderWidth by animateDpAsState(
-                    targetValue = if (isSelected) 2.dp else 1.dp,
-                    animationSpec = tween(180),
-                    label = "deck_border_width"
-                )
-                val scale by animateFloatAsState(
-                    targetValue = if (isSelected) 1.015f else 1f,
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                    label = "deck_scale"
-                )
-                val statusColor by animateColorAsState(
-                    targetValue = if (isSelected) NeonCyan else TextSecondary,
-                    animationSpec = tween(180),
-                    label = "deck_status_color"
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 5.dp)
-                        .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
-                        }
-                        .background(CardDark, RoundedCornerShape(14.dp))
-                        .border(
-                            width = borderWidth,
-                            color = borderColor,
-                            shape = RoundedCornerShape(14.dp)
-                        )
-                        .clickable {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DeckType.entries.forEach { deck ->
+                    val isSelected = deck in selectedDecks
+                    TactileCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        containerColor = if (isSelected) deck.accentColor else SurfaceWhite,
+                        cornerRadius = 15.dp,
+                        shadowOffset = if (isSelected) 4.dp else 2.dp,
+                        onClick = {
+                            GameAudioManager.playCardSelect()
                             selectedDecks = if (isSelected && selectedDecks.size > 1) {
                                 selectedDecks - deck
                             } else {
                                 selectedDecks + deck
                             }
                         }
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = deck.getDisplayName(currentLang).uppercase(),
-                            color = deck.accentColor,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Black
-                        )
-                        Text(
-                            text = deck.getSubtitle(currentLang),
-                            color = TextSecondary,
-                            fontSize = 13.sp
-                        )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${deck.badgeSymbol} ${deck.getDisplayName(currentLang).uppercase()}",
+                                    color = if (isSelected) SurfaceWhite else deck.accentColor,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                                Text(
+                                    text = deck.getSubtitle(currentLang),
+                                    color = if (isSelected) SurfaceWhite.copy(alpha = 0.9f) else TextMuted,
+                                    fontSize = 12.sp
+                                )
+                            }
+                            Text(
+                                text = if (isSelected) stringResource(id = R.string.deck_selected)
+                                else stringResource(id = R.string.deck_select),
+                                color = if (isSelected) SurfaceWhite else TextMuted,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                        }
                     }
-                    Text(
-                        text = if (isSelected) stringResource(id = R.string.deck_selected) else stringResource(id = R.string.deck_select),
-                        color = statusColor,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
                 }
             }
 
             Spacer(modifier = Modifier.height(18.dp))
             Text(
                 text = stringResource(id = R.string.match_length_title),
-                color = TextPrimary,
-                fontSize = 18.sp,
+                color = InkBlack,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Black,
-                letterSpacing = 1.2.sp
+                letterSpacing = 0.8.sp
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             val roundOptions = listOf(10, 15, 20, 30, -1)
             Row(
@@ -201,54 +189,36 @@ fun DeckSelectionScreen(
             ) {
                 roundOptions.forEach { rounds ->
                     val isSelected = rounds == selectedTotalRounds
-                    val label = if (rounds > 0)
+                    val label = if (rounds > 0) {
                         stringResource(id = R.string.rounds_count_label, rounds)
-                    else
+                    } else {
                         stringResource(id = R.string.unlimited_rounds)
-
-                    val chipBg by animateColorAsState(
-                        targetValue = if (isSelected) NeonCyan.copy(alpha = 0.22f) else CardDark,
-                        animationSpec = tween(180),
-                        label = "round_chip_bg"
-                    )
-                    val chipBorder by animateColorAsState(
-                        targetValue = if (isSelected) NeonCyan else NeonPurple.copy(alpha = 0.3f),
-                        animationSpec = tween(180),
-                        label = "round_chip_border"
-                    )
-                    val chipScale by animateFloatAsState(
-                        targetValue = if (isSelected) 1.03f else 1f,
-                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                        label = "round_chip_scale"
-                    )
-
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .graphicsLayer {
-                                scaleX = chipScale
-                                scaleY = chipScale
-                            }
-                            .background(
-                                color = chipBg,
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            .border(
-                                width = if (isSelected) 2.dp else 1.dp,
-                                color = chipBorder,
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            .clickable { selectedTotalRounds = rounds }
-                            .padding(vertical = 12.dp, horizontal = 2.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                    }
+                    TactileCard(
+                        modifier = Modifier.weight(1f),
+                        containerColor = if (isSelected) DeckGreen else SurfaceWhite,
+                        cornerRadius = 12.dp,
+                        shadowOffset = if (isSelected) 3.dp else 1.dp,
+                        onClick = {
+                            GameAudioManager.playButtonClick()
+                            selectedTotalRounds = rounds
+                        }
                     ) {
-                        Text(
-                            text = label,
-                            color = if (isSelected) TextPrimary else TextSecondary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
-                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 10.dp, horizontal = 3.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = label,
+                                color = if (isSelected) SurfaceWhite else InkBlack,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Black,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -256,113 +226,102 @@ fun DeckSelectionScreen(
             Spacer(modifier = Modifier.height(18.dp))
             Text(
                 text = stringResource(id = R.string.difficulty_title),
-                color = TextPrimary,
-                fontSize = 18.sp,
+                color = InkBlack,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Black,
-                letterSpacing = 1.2.sp
+                letterSpacing = 0.8.sp
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                DifficultyLevel.entries.forEach { level ->
-                    val isSelected = level == selectedDifficulty
-                    val chipBg by animateColorAsState(
-                        targetValue = if (isSelected) NeonPink.copy(alpha = 0.22f) else CardDark,
-                        animationSpec = tween(180),
-                        label = "diff_chip_bg"
-                    )
-                    val chipBorder by animateColorAsState(
-                        targetValue = if (isSelected) NeonPink else NeonPurple.copy(alpha = 0.3f),
-                        animationSpec = tween(180),
-                        label = "diff_chip_border"
-                    )
-                    val chipScale by animateFloatAsState(
-                        targetValue = if (isSelected) 1.03f else 1f,
-                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                        label = "diff_chip_scale"
-                    )
-
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .graphicsLayer {
-                                scaleX = chipScale
-                                scaleY = chipScale
-                            }
-                            .background(
-                                color = chipBg,
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            .border(
-                                width = if (isSelected) 2.dp else 1.dp,
-                                color = chipBorder,
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            .clickable { selectedDifficulty = level }
-                            .padding(vertical = 12.dp, horizontal = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+            // Responsive 2x2 grid for Difficulty chips so small screens never clip Vietnamese labels
+            val levels = DifficultyLevel.entries
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                levels.chunked(2).forEach { rowLevels ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = level.getDisplayName(currentLang),
-                            color = if (isSelected) TextPrimary else TextSecondary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
-                        )
+                        rowLevels.forEach { level ->
+                            val isSelected = level == selectedDifficulty
+                            TactileCard(
+                                modifier = Modifier.weight(1f),
+                                containerColor = if (isSelected) BrandPurple else SurfaceWhite,
+                                cornerRadius = 12.dp,
+                                shadowOffset = if (isSelected) 3.dp else 1.dp,
+                                onClick = {
+                                    GameAudioManager.playButtonClick()
+                                    selectedDifficulty = level
+                                }
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 11.dp, horizontal = 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(
+                                        text = level.getDisplayName(currentLang),
+                                        color = if (isSelected) SurfaceWhite else InkBlack,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Black,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
-            val timeAttackBorder by animateColorAsState(
-                targetValue = if (timeAttackEnabled) NeonAmber else NeonPurple.copy(alpha = 0.3f),
-                animationSpec = tween(180),
-                label = "time_attack_border"
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(CardDark, RoundedCornerShape(14.dp))
-                    .border(
-                        width = if (timeAttackEnabled) 2.dp else 1.dp,
-                        color = timeAttackBorder,
-                        shape = RoundedCornerShape(14.dp)
-                    )
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            TactileCard(
+                modifier = Modifier.fillMaxWidth(),
+                containerColor = if (timeAttackEnabled) DeckAmber.copy(alpha = 0.25f) else SurfaceWhite,
+                cornerRadius = 14.dp,
+                shadowOffset = 3.dp
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(id = R.string.time_attack_title),
-                        color = NeonAmber,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = stringResource(id = R.string.time_attack_desc),
-                        color = TextSecondary,
-                        fontSize = 12.sp
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(id = R.string.time_attack_title_dynamic, timeAttackSeconds),
+                            color = InkBlack,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                        Text(
+                            text = stringResource(id = R.string.time_attack_desc),
+                            color = TextMuted,
+                            fontSize = 12.sp
+                        )
+                    }
+                    Switch(
+                        checked = timeAttackEnabled,
+                        onCheckedChange = {
+                            GameAudioManager.playButtonClick()
+                            timeAttackEnabled = it
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = SurfaceWhite,
+                            checkedTrackColor = BrandPurple
+                        )
                     )
                 }
-                Switch(
-                    checked = timeAttackEnabled,
-                    onCheckedChange = { timeAttackEnabled = it },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = TextPrimary,
-                        checkedTrackColor = NeonPink
-                    )
-                )
             }
+            Spacer(modifier = Modifier.height(8.dp))
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-        NeonButton(
+        Spacer(modifier = Modifier.height(10.dp))
+        TactileButton(
             text = stringResource(id = R.string.start_game),
-            onClick = { onStartMatch(selectedDecks, selectedDifficulty, timeAttackEnabled, selectedTotalRounds) }
+            onClick = { onStartMatch(selectedDecks, selectedDifficulty, timeAttackEnabled, selectedTotalRounds) },
+            containerColor = BrandPurple
         )
     }
 }

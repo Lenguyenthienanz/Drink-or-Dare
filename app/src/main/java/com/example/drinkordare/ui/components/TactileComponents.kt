@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.drinkordare.audio.GameAudioManager
 import com.example.drinkordare.ui.theme.BrandPurple
 import com.example.drinkordare.ui.theme.InkBlack
 import com.example.drinkordare.ui.theme.SurfaceWhite
@@ -140,7 +141,8 @@ fun TactileButton(
     textColor: Color = SurfaceWhite,
     enabled: Boolean = true,
     height: Dp = 54.dp,
-    fontSize: TextUnit = 16.sp
+    fontSize: TextUnit = 16.sp,
+    playSound: Boolean = true
 ) {
     val animatedAlpha by animateFloatAsState(
         targetValue = if (enabled) 1f else 0.45f,
@@ -155,7 +157,12 @@ fun TactileButton(
         containerColor = containerColor,
         cornerRadius = 16.dp,
         shadowOffset = if (enabled) 4.dp else 0.dp,
-        onClick = if (enabled) onClick else null
+        onClick = if (enabled) {
+            {
+                if (playSound) GameAudioManager.playButtonClick()
+                onClick()
+            }
+        } else null
     ) {
         Box(
             modifier = Modifier

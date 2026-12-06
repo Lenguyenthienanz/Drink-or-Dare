@@ -10,9 +10,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -37,44 +37,63 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.drinkordare.R
+import com.example.drinkordare.audio.GameAudioManager
+import com.example.drinkordare.data.LanguageManager
+import com.example.drinkordare.engine.GameMode
 import com.example.drinkordare.model.Player
-import com.example.drinkordare.ui.components.NeonButton
-import com.example.drinkordare.ui.theme.BackgroundBlack
-import com.example.drinkordare.ui.theme.CardDark
-import com.example.drinkordare.ui.theme.NeonCyan
-import com.example.drinkordare.ui.theme.NeonPink
-import com.example.drinkordare.ui.theme.NeonPurple
-import com.example.drinkordare.ui.theme.TextPrimary
-import com.example.drinkordare.ui.theme.TextSecondary
+import com.example.drinkordare.ui.components.TactileButton
+import com.example.drinkordare.ui.components.TactileCard
+import com.example.drinkordare.ui.theme.BackgroundCream
+import com.example.drinkordare.ui.theme.BrandPurple
+import com.example.drinkordare.ui.theme.DeckCoral
+import com.example.drinkordare.ui.theme.DeckGreen
+import com.example.drinkordare.ui.theme.InkBlack
+import com.example.drinkordare.ui.theme.SurfaceWhite
+import com.example.drinkordare.ui.theme.TextMuted
 import kotlinx.coroutines.launch
+
+private const val MAX_NAME_LENGTH = 20
 
 @Composable
 fun PlayerSetupScreen(
     initialPlayers: List<Player>,
+    selectedMode: GameMode,
     onBackToHome: () -> Unit,
     onContinue: (List<Player>) -> Unit,
-    minPlayers: Int = 2,
     continueLabel: String? = null,
     modifier: Modifier = Modifier
 ) {
-    var players by remember { mutableStateOf(initialPlayers) }
+    val minPlayers = selectedMode.minPlayers
+    val maxPlayers = selectedMode.maxPlayers
+    val currentLang = LanguageManager.currentLanguage
+    val haptic = LocalHapticFeedback.current
+
+    var players by remember(selectedMode.id) {
+        mutableStateOf(initialPlayers.take(maxPlayers))
+    }
     var nameInput by remember { mutableStateOf("") }
     var errorText by remember { mutableStateOf<String?>(null) }
     val shakeOffset = remember { Animatable(0f) }
     val coroutineScope = rememberCoroutineScope()
 
     val errEmpty = stringResource(id = R.string.setup_err_empty)
-    val errMax = stringResource(id = R.string.setup_err_max)
+    val errMax = stringResource(id = R.string.setup_err_max_dynamic, maxPlayers)
     val errDuplicate = stringResource(id = R.string.setup_err_duplicate)
 
     fun triggerErrorShake(message: String) {
         errorText = message
+        GameAudioManager.playErrorBuzz()
+        GameAudioManager.triggerHaptic(haptic, HapticFeedbackType.LongPress)
         coroutineScope.launch {
             shakeOffset.snapTo(0f)
             listOf(-18f, 18f, -12f, 12f, -6f, 0f).forEach { target ->
@@ -84,12 +103,13 @@ fun PlayerSetupScreen(
     }
 
     fun addPlayer() {
-        val trimmed = nameInput.trim()
+        val trimmed = nameInput.trim().take(MAX_NAME_LENGTH)
         when {
             trimmed.isEmpty() -> triggerErrorShake(errEmpty)
-            players.size >= 12 -> triggerErrorShake(errMax)
+            players.size >= maxPlayers -> triggerErrorShake(errMax)
             players.any { it.name.equals(trimmed, ignoreCase = true) } -> triggerErrorShake(errDuplicate)
             else -> {
+                GameAudioManager.playCardSelect()
                 players = players + Player(name = trimmed)
                 nameInput = ""
                 errorText = null
@@ -100,45 +120,109 @@ fun PlayerSetupScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(BackgroundBlack)
+            .background(BackgroundCream)
             .padding(20.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            // Thanh điều hướng trên cùng: Nút quay lại Home
+            // Top bar
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = stringResource(id = R.string.back_to_home),
-                    color = NeonCyan,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clickable { onBackToHome() }
-                        .padding(vertical = 6.dp, horizontal = 4.dp)
-                )
-                Text(
-                    text = stringResource(id = R.string.setup_player_count, players.size),
-                    color = TextSecondary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                TactileCard(
+                    containerColor = SurfaceWhite,
+                    cornerRadius = 12.dp,
+                    shadowOffset = 2.dp,
+                    onClick = {
+                        GameAudioManager.playButtonClick()
+                        onBackToHome()
+                    }
+                ) {
+                    Text(
+                        text = stringResource(id = R.string.back_to_home),
+                        color = InkBlack,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                    )
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (players.isNotEmpty()) {
+                        Text(
+                            text = stringResource(id = R.string.setup_clear_all),
+                            color = DeckCoral,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clickable {
+                                    GameAudioManager.playButtonClick()
+                                    players = emptyList()
+                                }
+                                .padding(horizontal = 4.dp, vertical = 4.dp)
+                        )
+                    }
+                    Text(
+                        text = stringResource(id = R.string.setup_player_count_dynamic, players.size, maxPlayers),
+                        color = TextMuted,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
+
+            // Mode onboarding banner (concise 1-glance overview)
+            TactileCard(
+                modifier = Modifier.fillMaxWidth(),
+                containerColor = selectedMode.themeColor,
+                cornerRadius = 16.dp,
+                shadowOffset = 3.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(text = selectedMode.badgeSymbol, fontSize = 24.sp)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = selectedMode.getTitle(currentLang),
+                            color = SurfaceWhite,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                        Text(
+                            text = selectedMode.getDescription(currentLang),
+                            color = SurfaceWhite.copy(alpha = 0.92f),
+                            fontSize = 11.5.sp,
+                            lineHeight = 15.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = stringResource(id = R.string.setup_title),
-                color = TextPrimary,
-                fontSize = 24.sp,
+                color = InkBlack,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.Black,
-                letterSpacing = 1.5.sp
+                letterSpacing = 1.sp
             )
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // Ô nhập tên + nút Thêm (rung nhẹ khi nhập lỗi)
+            // Name input + Add button
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -149,13 +233,13 @@ fun PlayerSetupScreen(
                 OutlinedTextField(
                     value = nameInput,
                     onValueChange = {
-                        nameInput = it
+                        nameInput = it.take(MAX_NAME_LENGTH)
                         errorText = null
                     },
                     placeholder = {
                         Text(
                             text = stringResource(id = R.string.setup_name_placeholder),
-                            color = TextSecondary
+                            color = TextMuted
                         )
                     },
                     singleLine = true,
@@ -164,21 +248,23 @@ fun PlayerSetupScreen(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = NeonPink,
-                        unfocusedBorderColor = NeonPurple,
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary,
-                        cursorColor = NeonPink
+                        focusedBorderColor = BrandPurple,
+                        unfocusedBorderColor = InkBlack,
+                        focusedContainerColor = SurfaceWhite,
+                        unfocusedContainerColor = SurfaceWhite,
+                        focusedTextColor = InkBlack,
+                        unfocusedTextColor = InkBlack,
+                        cursorColor = BrandPurple
                     )
                 )
-                NeonButton(
+                TactileButton(
                     text = stringResource(id = R.string.setup_add_button),
                     onClick = { addPlayer() },
-                    isPrimaryGradient = false,
-                    accentColor = NeonCyan,
+                    containerColor = DeckGreen,
                     modifier = Modifier.weight(0.45f),
-                    height = 56.dp,
-                    fontSize = 14.sp
+                    height = 54.dp,
+                    fontSize = 13.sp,
+                    playSound = false
                 )
             }
 
@@ -189,63 +275,104 @@ fun PlayerSetupScreen(
             ) {
                 Column {
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text(text = errorText ?: "", color = NeonPink, fontSize = 13.sp)
+                    Text(
+                        text = errorText ?: "",
+                        color = DeckCoral,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // Danh sách người chơi đã thêm với animation thêm/xóa mượt mà
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                itemsIndexed(players, key = { _, p -> p.id }) { index, player ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .animateItem(
-                                fadeInSpec = tween(220),
-                                fadeOutSpec = tween(180),
-                                placementSpec = spring(
-                                    dampingRatio = Spring.DampingRatioLowBouncy,
-                                    stiffness = Spring.StiffnessMediumLow
-                                )
-                            )
-                            .background(CardDark, RoundedCornerShape(14.dp))
-                            .border(1.dp, NeonPurple.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+            if (players.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    TactileCard(
+                        containerColor = SurfaceWhite,
+                        cornerRadius = 16.dp,
+                        shadowOffset = 3.dp
                     ) {
                         Text(
-                            text = "${index + 1}. ${player.name}",
-                            color = TextPrimary,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = stringResource(id = R.string.setup_delete),
-                            color = NeonPink,
+                            text = stringResource(id = R.string.setup_empty_hint, minPlayers),
+                            color = TextMuted,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clickable {
-                                players = players.filterNot { it.id == player.id }
-                            }
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp)
                         )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    itemsIndexed(players, key = { _, p -> p.id }) { index, player ->
+                        TactileCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .animateItem(
+                                    fadeInSpec = tween(220),
+                                    fadeOutSpec = tween(180),
+                                    placementSpec = spring(
+                                        dampingRatio = Spring.DampingRatioLowBouncy,
+                                        stiffness = Spring.StiffnessMediumLow
+                                    )
+                                ),
+                            containerColor = SurfaceWhite,
+                            cornerRadius = 14.dp,
+                            shadowOffset = 3.dp
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${index + 1}. ${player.name}",
+                                    color = InkBlack,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = stringResource(id = R.string.setup_delete),
+                                    color = DeckCoral,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Black,
+                                    modifier = Modifier
+                                        .clickable {
+                                            GameAudioManager.playButtonClick()
+                                            players = players.filterNot { it.id == player.id }
+                                        }
+                                        .padding(start = 12.dp, top = 4.dp, bottom = 4.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
-        NeonButton(
+        TactileButton(
             text = if (players.size >= minPlayers)
                 continueLabel ?: stringResource(id = R.string.setup_continue, players.size)
             else
                 stringResource(id = R.string.setup_min_players, minPlayers),
             onClick = { onContinue(players) },
-            enabled = players.size >= minPlayers
+            enabled = players.size >= minPlayers,
+            containerColor = BrandPurple
         )
     }
 }

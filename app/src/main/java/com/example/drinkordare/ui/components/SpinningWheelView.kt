@@ -19,10 +19,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -38,7 +40,13 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.drinkordare.R
+import com.example.drinkordare.audio.GameAudioManager
 import com.example.drinkordare.model.Player
 import com.example.drinkordare.ui.theme.BrandPurple
 import com.example.drinkordare.ui.theme.DeckAmber
@@ -48,6 +56,8 @@ import com.example.drinkordare.ui.theme.DeckGreen
 import com.example.drinkordare.ui.theme.DeckViolet
 import com.example.drinkordare.ui.theme.InkBlack
 import com.example.drinkordare.ui.theme.SurfaceWhite
+import com.example.drinkordare.ui.theme.TextMuted
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
@@ -105,39 +115,90 @@ fun SpinningWheelView(
     onSpinFinished: (Player) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (players.size < 2) {
+        Box(
+            modifier = modifier
+                .aspectRatio(1f)
+                .padding(16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            TactileCard(
+                containerColor = SurfaceWhite,
+                cornerRadius = 20.dp,
+                shadowOffset = 4.dp
+            ) {
+                Text(
+                    text = stringResource(id = R.string.setup_min_players, 2),
+                    color = TextMuted,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp)
+                )
+            }
+        }
+        return
+    }
+
     val rotationAnim = remember { Animatable(0f) }
     val needleFlickAnim = remember { Animatable(0f) }
     val wheelPopAnim = remember { Animatable(1f) }
     val coroutineScope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     var lastTickSlice by remember { mutableIntStateOf(-1) }
+    var needleFlickJob by remember { mutableStateOf<Job?>(null) }
+
     val textPaint = remember {
         Paint().apply {
             typeface = Typeface.DEFAULT_BOLD
             textAlign = Paint.Align.CENTER
             isAntiAlias = true
+            color = SurfaceWhite.toArgb()
+            setShadowLayer(4f, 0f, 2f, InkBlack.toArgb())
         }
     }
+    val hubPaint = remember {
+        Paint().apply {
+            color = InkBlack.toArgb()
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+            isAntiAlias = true
+        }
+    }
+    val pointerPath = remember { Path() }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "wheel_idle_pulse")
-    val idleHubPulse by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.07f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "wheel_hub_pulse"
-    )
-    val winGlowAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.16f,
-        targetValue = 0.38f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 480, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "wheel_win_glow"
-    )
+    // Chỉ chạy infinite animation đúng lúc cần để tránh redraw thừa 60fps
+    val shouldPulseHub = !isSpinning && highlightedPlayerIndex == null
+    val idleHubPulse = if (shouldPulseHub) {
+        val infiniteTransition = rememberInfiniteTransition(label = "wheel_idle_pulse")
+        infiniteTransition.animateFloat(
+            initialValue = 1f,
+            targetValue = 1.07f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "wheel_hub_pulse"
+        ).value
+    } else {
+        1f
+    }
+
+    val shouldGlowWinner = highlightedPlayerIndex != null && !isSpinning
+    val winGlowAlpha = if (shouldGlowWinner) {
+        val winTransition = rememberInfiniteTransition(label = "wheel_win_pulse")
+        winTransition.animateFloat(
+            initialValue = 0.16f,
+            targetValue = 0.38f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 480, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "wheel_win_glow"
+        ).value
+    } else {
+        0f
+    }
 
     LaunchedEffect(highlightedPlayerIndex, isSpinning) {
         if (highlightedPlayerIndex != null && !isSpinning) {
@@ -154,42 +215,59 @@ fun SpinningWheelView(
 
     LaunchedEffect(isSpinning, targetPlayerIndex) {
         if (isSpinning && targetPlayerIndex != null && targetPlayerIndex in players.indices) {
-            val randomOffset = Random.nextFloat() * 0.56f - 0.28f
+            GameAudioManager.playWheelSpinStart()
+            val startRotation = rotationAnim.value
+            val randomOffset = Random.nextFloat() * 0.60f - 0.30f
             val totalRotation = computeTargetWheelRotation(
-                currentRotation = rotationAnim.value,
+                currentRotation = startRotation,
                 targetSliceIndex = targetPlayerIndex,
                 sliceCount = players.size,
-                extraFullTurns = 5,
+                extraFullTurns = 4,
                 sliceOffsetFraction = randomOffset
             )
-            lastTickSlice = sliceIndexAtNeedle(rotationAnim.value, players.size)
+            val totalDelta = (totalRotation - startRotation).coerceAtLeast(1f)
+            lastTickSlice = sliceIndexAtNeedle(startRotation, players.size)
 
             rotationAnim.animateTo(
                 targetValue = totalRotation,
                 animationSpec = tween(
-                    durationMillis = 3600,
-                    easing = CubicBezierEasing(0.14f, 0.88f, 0.22f, 1f)
+                    durationMillis = 5400,
+                    easing = CubicBezierEasing(0.20f, 0.70f, 0.14f, 1.0f)
                 )
             ) {
                 val currentSlice = sliceIndexAtNeedle(value, players.size)
                 if (currentSlice != lastTickSlice) {
                     lastTickSlice = currentSlice
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    coroutineScope.launch {
-                        needleFlickAnim.snapTo(-18f)
+                    val progress = ((value - startRotation) / totalDelta).coerceIn(0f, 1f)
+                    val isNearStop = progress > 0.75f
+                    GameAudioManager.playWheelTick()
+                    GameAudioManager.triggerHaptic(haptic, HapticFeedbackType.TextHandleMove)
+                    needleFlickJob?.cancel()
+                    needleFlickJob = coroutineScope.launch {
+                        needleFlickAnim.snapTo(if (isNearStop) -14f else -18f)
                         needleFlickAnim.animateTo(
                             targetValue = 0f,
                             animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessHigh
+                                dampingRatio = if (isNearStop) {
+                                    Spring.DampingRatioLowBouncy
+                                } else {
+                                    Spring.DampingRatioMediumBouncy
+                                },
+                                stiffness = if (isNearStop) {
+                                    Spring.StiffnessMediumLow
+                                } else {
+                                    Spring.StiffnessHigh
+                                }
                             )
                         )
                     }
                 }
             }
 
+            needleFlickJob?.cancel()
             needleFlickAnim.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            GameAudioManager.playDramaticReveal()
+            GameAudioManager.triggerHaptic(haptic, HapticFeedbackType.LongPress)
             onSpinFinished(players[targetPlayerIndex])
         }
     }
@@ -217,12 +295,11 @@ fun SpinningWheelView(
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            if (players.isEmpty()) return@Canvas
-
             val canvasWidth = size.width
             val canvasHeight = size.height
             val center = Offset(canvasWidth / 2f, canvasHeight / 2f)
             val outerRadius = (minOf(canvasWidth, canvasHeight) / 2f) - 24.dp.toPx()
+            if (outerRadius <= 0f) return@Canvas
             val rimRadius = outerRadius + 6.dp.toPx()
             val sliceAngle = 360f / players.size
             val currentRotation = rotationAnim.value
@@ -241,6 +318,15 @@ fun SpinningWheelView(
                 center = center
             )
 
+            val sizeFactor = when {
+                players.size > 8 -> 0.095f
+                players.size > 5 -> 0.11f
+                else -> 0.13f
+            }
+            textPaint.textSize = (outerRadius * sizeFactor).coerceIn(20f, 40f)
+            val baselineOffset = -(textPaint.descent() + textPaint.ascent()) / 2f
+            val maxChars = if (players.size > 7) 8 else 11
+
             // Draw pie slices
             players.forEachIndexed { index, player ->
                 val startAngle = currentRotation + (index * sliceAngle)
@@ -256,7 +342,6 @@ fun SpinningWheelView(
                     baseColor
                 }
 
-                // Slice Fill
                 drawArc(
                     color = sliceColor,
                     startAngle = startAngle,
@@ -266,8 +351,7 @@ fun SpinningWheelView(
                     size = Size(outerRadius * 2f, outerRadius * 2f)
                 )
 
-                // Winning slice inner animated glow overlay
-                if (isHighlighted) {
+                if (isHighlighted && winGlowAlpha > 0f) {
                     drawArc(
                         color = SurfaceWhite.copy(alpha = winGlowAlpha),
                         startAngle = startAngle,
@@ -278,7 +362,6 @@ fun SpinningWheelView(
                     )
                 }
 
-                // Slice Border
                 drawArc(
                     color = if (isHighlighted) SurfaceWhite else InkBlack,
                     startAngle = startAngle,
@@ -289,7 +372,6 @@ fun SpinningWheelView(
                     style = Stroke(width = if (isHighlighted) 3.5.dp.toPx() else 2.2.dp.toPx())
                 )
 
-                // Radial player name inside slice
                 val midAngleDeg = startAngle + sliceAngle / 2f
                 val midAngleRad = midAngleDeg * (PI / 180f)
                 val textRadius = outerRadius * 0.58f
@@ -300,23 +382,11 @@ fun SpinningWheelView(
                     save()
                     translate(textX, textY)
                     rotate(midAngleDeg)
-
-                    val sizeFactor = when {
-                        players.size > 8 -> 0.095f
-                        players.size > 5 -> 0.11f
-                        else -> 0.13f
-                    }
-                    textPaint.color = SurfaceWhite.toArgb()
-                    textPaint.textSize = (outerRadius * sizeFactor).coerceIn(20f, 40f)
-                    textPaint.setShadowLayer(4f, 0f, 2f, InkBlack.toArgb())
-
-                    val maxChars = if (players.size > 7) 8 else 11
                     val displayName = if (player.name.length > maxChars) {
                         player.name.take(maxChars - 2) + ".."
                     } else {
                         player.name
                     }
-                    val baselineOffset = -(textPaint.descent() + textPaint.ascent()) / 2f
                     drawText(displayName, 0f, baselineOffset, textPaint)
                     restore()
                 }
@@ -330,7 +400,7 @@ fun SpinningWheelView(
                 style = Stroke(width = 3.dp.toPx())
             )
 
-            // Rim Pegs at each slice boundary
+            // Rim Pegs
             players.indices.forEach { index ->
                 val pegAngleRad = (currentRotation + index * sliceAngle) * (PI / 180f)
                 val pegX = center.x + (outerRadius * cos(pegAngleRad)).toFloat()
@@ -348,9 +418,8 @@ fun SpinningWheelView(
                 )
             }
 
-            // Center Wheel Hub (với nhịp thở nhẹ khi chờ quay)
-            val hubScale = if (!isSpinning && highlightedPlayerIndex == null) idleHubPulse else 1f
-            val hubRadius = outerRadius * 0.22f * hubScale
+            // Center Wheel Hub
+            val hubRadius = outerRadius * 0.22f * idleHubPulse
             drawCircle(
                 color = InkBlack,
                 radius = hubRadius,
@@ -373,34 +442,27 @@ fun SpinningWheelView(
                 style = Stroke(width = 3.dp.toPx())
             )
 
-            // Center hub label
+            // Center hub label (reusing cached Paint)
             drawContext.canvas.nativeCanvas.apply {
-                val hubPaint = Paint().apply {
-                    this.color = InkBlack.toArgb()
-                    this.textSize = (hubRadius * 0.56f).coerceIn(18f, 34f)
-                    this.typeface = Typeface.DEFAULT_BOLD
-                    this.textAlign = Paint.Align.CENTER
-                    this.isAntiAlias = true
-                }
-                val baselineOffset = -(hubPaint.descent() + hubPaint.ascent()) / 2f
-                drawText(centerLabel, center.x, center.y + baselineOffset, hubPaint)
+                hubPaint.textSize = (hubRadius * 0.56f).coerceIn(18f, 34f)
+                val hubBaselineOffset = -(hubPaint.descent() + hubPaint.ascent()) / 2f
+                drawText(centerLabel, center.x, center.y + hubBaselineOffset, hubPaint)
             }
 
-            // Top Pointer Needle với độ nảy lò xo thật khi chạm chốt
+            // Top Pointer Needle (reusing cached Path)
             val needleBounceDeg = needleFlickAnim.value
-
             val pointerWidth = 30.dp.toPx()
             val pointerHeight = 34.dp.toPx()
             val pointerTopY = center.y - outerRadius - 14.dp.toPx()
             val pivot = Offset(center.x, pointerTopY + 4.dp.toPx())
 
+            pointerPath.reset()
+            pointerPath.moveTo(center.x, pointerTopY + pointerHeight)
+            pointerPath.lineTo(center.x - pointerWidth / 2f, pointerTopY)
+            pointerPath.lineTo(center.x + pointerWidth / 2f, pointerTopY)
+            pointerPath.close()
+
             rotate(degrees = needleBounceDeg, pivot = pivot) {
-                val pointerPath = Path().apply {
-                    moveTo(center.x, pointerTopY + pointerHeight)
-                    lineTo(center.x - pointerWidth / 2f, pointerTopY)
-                    lineTo(center.x + pointerWidth / 2f, pointerTopY)
-                    close()
-                }
                 drawPath(path = pointerPath, color = DeckCoral)
                 drawPath(path = pointerPath, color = InkBlack, style = Stroke(width = 2.5.dp.toPx()))
                 drawCircle(

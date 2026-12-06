@@ -1,6 +1,6 @@
 package com.example.drinkordare.ui.screens
 
-import android.app.Activity
+import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -32,11 +32,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.ui.platform.LocalContext
-import com.example.drinkordare.ads.AdMobManager
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -46,18 +43,21 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -66,7 +66,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.example.drinkordare.R
+import com.example.drinkordare.ads.AdMobManager
+import com.example.drinkordare.analytics.AnalyticsTracker
+import com.example.drinkordare.audio.GameAudioManager
 import com.example.drinkordare.data.LanguageManager
 import com.example.drinkordare.engine.GameEngine
 import com.example.drinkordare.engine.GameModes
@@ -86,8 +91,9 @@ import com.example.drinkordare.ui.theme.InkBlack
 import com.example.drinkordare.ui.theme.SurfaceWhite
 import com.example.drinkordare.ui.theme.TextMuted
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.random.Random
+
+private const val MAX_CHALLENGE_INPUT_LENGTH = 180
 
 private enum class ChaosWheelPhase {
     INPUT,
@@ -99,15 +105,23 @@ private enum class ChaosWheelPhase {
 @Composable
 fun GameScreen(
     engine: GameEngine,
+    isPausedByOverlay: Boolean = false,
     onBackToHome: () -> Unit,
     onFinishGame: () -> Unit,
+    onGrantInGameRewardTokens: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val activity = context as? Activity
+    val isSecretRoundActive = engine.secretRoundManager.isSecretRoundActive
+
+    LaunchedEffect(isSecretRoundActive) {
+        if (isSecretRoundActive) {
+            AnalyticsTracker.trackSecretRoundTriggered(engine.roundCount)
+        }
+    }
 
     AnimatedContent(
-        targetState = engine.secretRoundManager.isSecretRoundActive,
+        targetState = isSecretRoundActive,
         transitionSpec = {
             if (targetState) {
                 (fadeIn(tween(320)) + scaleIn(
@@ -118,7 +132,7 @@ fun GameScreen(
                 fadeIn(tween(280)) togetherWith fadeOut(tween(220))
             }
         },
-        modifier = modifier.safeDrawingPadding(),
+        modifier = modifier,
         label = "secret_round_transition"
     ) { isSecretActive ->
         if (isSecretActive) {
@@ -126,10 +140,19 @@ fun GameScreen(
                 manager = engine.secretRoundManager,
                 playerName = engine.currentPlayer?.name ?: "",
                 onComplete = { points ->
+                    val completedRound = engine.roundCount
                     engine.completeSecretChallenge(points)
-                    if (engine.shouldShowInterstitial() && activity != null) {
-                        AdMobManager.showInterstitial(activity) {}
-                    }
+                    AnalyticsTracker.trackChallengeCompleted(
+                        modeId = engine.currentGameMode.id,
+                        deckType = "SECRET",
+                        roundNumber = completedRound,
+                        earnedPoints = points
+                    )
+                    AdMobManager.maybeShowInterstitial(
+                        context = context,
+                        completedRounds = engine.completedRoundsCount,
+                        canShowInGameState = engine.canShowInterstitialNow()
+                    )
                 },
                 onSkip = {
                     engine.skipSecretChallenge()
@@ -138,8 +161,10 @@ fun GameScreen(
         } else {
             MainGameContent(
                 engine = engine,
+                isPausedByOverlay = isPausedByOverlay,
                 onBackToHome = onBackToHome,
-                onFinishGame = onFinishGame
+                onFinishGame = onFinishGame,
+                onGrantInGameRewardTokens = onGrantInGameRewardTokens
             )
         }
     }
@@ -148,29 +173,59 @@ fun GameScreen(
 @Composable
 private fun MainGameContent(
     engine: GameEngine,
+    isPausedByOverlay: Boolean,
     onBackToHome: () -> Unit,
-    onFinishGame: () -> Unit
+    onFinishGame: () -> Unit,
+    onGrantInGameRewardTokens: () -> Unit
 ) {
     val context = LocalContext.current
-    val activity = context as? Activity
+    val lifecycleOwner = LocalLifecycleOwner.current
     val currentPlayer = engine.currentPlayer
     val currentCard = engine.currentCard
     val currentLang = LanguageManager.currentLanguage
     val isChaosWheelMode = engine.currentGameMode.id == GameModes.CHAOS_WHEEL.id
     val keyboardController = LocalSoftwareKeyboardController.current
+    val isMuted = GameAudioManager.isMuted
+
+    var isAppResumed by remember { mutableStateOf(true) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> isAppResumed = true
+                Lifecycle.Event.ON_PAUSE -> isAppResumed = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     var isCardRevealed by remember(engine.roundCount, currentCard?.id) {
-        mutableStateOf(false)
+        mutableStateOf(isChaosWheelMode)
     }
     var actionLocked by remember { mutableStateOf(false) }
 
-    var challengeInput by remember { mutableStateOf("") }
-    var selectedPoints by remember { mutableIntStateOf(20) }
+    var challengeInput by rememberSaveable { mutableStateOf("") }
+    var selectedPoints by rememberSaveable { mutableIntStateOf(20) }
     var isSpinning by remember { mutableStateOf(false) }
-    var targetPlayerIndex by remember { mutableStateOf<Int?>(null) }
-    var landedPlayer by remember { mutableStateOf<Player?>(null) }
-    var wheelPhase by remember {
-        mutableStateOf(if (isChaosWheelMode) ChaosWheelPhase.INPUT else ChaosWheelPhase.CARD)
+    var targetPlayerIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+    var landedPlayerId by rememberSaveable { mutableStateOf<String?>(null) }
+    var wheelPhaseName by rememberSaveable {
+        mutableStateOf(if (isChaosWheelMode) ChaosWheelPhase.INPUT.name else ChaosWheelPhase.CARD.name)
+    }
+    val wheelPhase = remember(wheelPhaseName) {
+        try {
+            ChaosWheelPhase.valueOf(wheelPhaseName)
+        } catch (_: Exception) {
+            if (isChaosWheelMode) ChaosWheelPhase.INPUT else ChaosWheelPhase.CARD
+        }
+    }
+    val landedPlayer: Player? = remember(landedPlayerId, engine.players) {
+        landedPlayerId?.let { id -> engine.players.find { it.id == id } }
+    }
+
+    fun setWheelPhase(phase: ChaosWheelPhase) {
+        wheelPhaseName = phase.name
     }
 
     fun lockChallengeAndProceedToSpin() {
@@ -178,37 +233,38 @@ private fun MainGameContent(
         keyboardController?.hide()
         engine.setCustomChallenge(challengeInput, selectedPoints)
         targetPlayerIndex = null
-        landedPlayer = null
-        wheelPhase = ChaosWheelPhase.SPIN
+        landedPlayerId = null
+        setWheelPhase(ChaosWheelPhase.SPIN)
     }
 
     LaunchedEffect(actionLocked) {
         if (actionLocked) {
-            delay(500)
+            delay(500L)
             actionLocked = false
         }
     }
 
     fun triggerWheelSpin() {
-        if (!isSpinning && engine.players.isNotEmpty()) {
+        if (!isSpinning && engine.players.size >= 2) {
             engine.clearStatusMessage()
-            landedPlayer = null
+            landedPlayerId = null
             targetPlayerIndex = engine.players.indices.random(Random.Default)
             isSpinning = true
+            AnalyticsTracker.trackDeathWheelUsed(engine.players.size, engine.roundCount)
         }
     }
 
     fun resetToNextChaosRound() {
         challengeInput = ""
         targetPlayerIndex = null
-        landedPlayer = null
-        wheelPhase = ChaosWheelPhase.INPUT
+        landedPlayerId = null
+        setWheelPhase(ChaosWheelPhase.INPUT)
     }
 
     LaunchedEffect(wheelPhase, landedPlayer) {
         if (isChaosWheelMode && wheelPhase == ChaosWheelPhase.LANDED && landedPlayer != null) {
             delay(1500L)
-            wheelPhase = ChaosWheelPhase.CARD
+            setWheelPhase(ChaosWheelPhase.CARD)
         }
     }
 
@@ -228,6 +284,8 @@ private fun MainGameContent(
         mutableIntStateOf(engine.timeAttackSeconds)
     }
 
+    val isTimerPaused = isPausedByOverlay || AdMobManager.isFullScreenAdShowing || !isAppResumed
+
     LaunchedEffect(
         engine.isTimeAttackEnabled,
         engine.roundCount,
@@ -241,28 +299,38 @@ private fun MainGameContent(
         secondsLeft = engine.timeAttackSeconds
         while (secondsLeft > 0) {
             delay(1000L)
+            if (isPausedByOverlay || AdMobManager.isFullScreenAdShowing || !isAppResumed) {
+                continue
+            }
             secondsLeft -= 1
+            if (secondsLeft > 0) {
+                GameAudioManager.playCountdownTick(urgent = secondsLeft <= 5)
+            }
         }
+        GameAudioManager.playTimeExpired()
         engine.onTimeExpired()
         if (isChaosWheelMode) {
             resetToNextChaosRound()
         }
     }
 
-    val targetProgress = if (
-        engine.isTimeAttackEnabled &&
-        isCardRevealed &&
-        wheelPhase == ChaosWheelPhase.CARD
-    ) {
-        (secondsLeft.toFloat() / engine.timeAttackSeconds.toFloat()).coerceIn(0f, 1f)
-    } else {
-        1f
+    val targetProgress = when {
+        engine.isTimeAttackEnabled && isCardRevealed && wheelPhase == ChaosWheelPhase.CARD -> {
+            (secondsLeft.toFloat() / engine.timeAttackSeconds.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+        }
+        engine.totalRounds > 0 -> {
+            (engine.roundCount.toFloat() / engine.totalRounds.toFloat()).coerceIn(0.05f, 1f)
+        }
+        else -> 1f
     }
 
     val animatedProgress by animateFloatAsState(
         targetValue = targetProgress,
-        animationSpec = tween(durationMillis = 950, easing = LinearEasing),
-        label = "time_attack_progress"
+        animationSpec = tween(
+            durationMillis = if (engine.isTimeAttackEnabled) 950 else 400,
+            easing = if (engine.isTimeAttackEnabled) LinearEasing else FastOutSlowInEasing
+        ),
+        label = "game_progress_bar"
     )
 
     val progressBarColor by animateColorAsState(
@@ -286,6 +354,20 @@ private fun MainGameContent(
         label = "player_score_anim"
     )
 
+    val rewardUnlockedMsg = stringResource(id = R.string.reward_ad_unlocked_toast)
+    val rewardFailedMsg = stringResource(id = R.string.reward_ad_failed_toast)
+    val outOfTokens = !isChaosWheelMode &&
+        currentPlayer != null &&
+        currentPlayer.skipsRemaining <= 0 &&
+        currentPlayer.replacesRemaining <= 0
+    val showInGameRewardOption = outOfTokens && AdMobManager.isRewardedReady
+
+    LaunchedEffect(showInGameRewardOption) {
+        if (showInGameRewardOption) {
+            AnalyticsTracker.trackRewardedAdAvailable("in_game_out_of_tokens")
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -305,15 +387,35 @@ private fun MainGameContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TactileCard(
-                        modifier = Modifier.size(42.dp),
-                        containerColor = SurfaceWhite,
-                        cornerRadius = 21.dp,
-                        shadowOffset = 2.dp,
-                        onClick = onBackToHome
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("✕", color = InkBlack, fontWeight = FontWeight.Black, fontSize = 15.sp)
+                        TactileCard(
+                            modifier = Modifier.size(40.dp),
+                            containerColor = SurfaceWhite,
+                            cornerRadius = 20.dp,
+                            shadowOffset = 2.dp,
+                            onClick = {
+                                GameAudioManager.playButtonClick()
+                                onBackToHome()
+                            }
+                        ) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text("✕", color = InkBlack, fontWeight = FontWeight.Black, fontSize = 15.sp)
+                            }
+                        }
+
+                        TactileCard(
+                            modifier = Modifier.size(40.dp),
+                            containerColor = if (isMuted) BackgroundCream else SurfaceWhite,
+                            cornerRadius = 20.dp,
+                            shadowOffset = 2.dp,
+                            onClick = { GameAudioManager.toggleMute() }
+                        ) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text(if (isMuted) "🔇" else "🔊", fontSize = 15.sp)
+                            }
                         }
                     }
 
@@ -324,11 +426,15 @@ private fun MainGameContent(
                         ),
                         transitionSpec = {
                             (fadeIn(tween(220)) + slideInVertically { -it / 4 }) togetherWith
-                                (fadeOut(tween(180)))
+                                fadeOut(tween(180))
                         },
+                        modifier = Modifier.weight(1f),
                         label = "top_player_header"
                     ) { (showWheelReady, _) ->
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(horizontal = 6.dp)
+                        ) {
                             if (showWheelReady) {
                                 Text(
                                     text = stringResource(id = R.string.chaos_wheel_ready_label),
@@ -339,20 +445,38 @@ private fun MainGameContent(
                                 Text(
                                     text = stringResource(id = R.string.chaos_wheel_players_count, engine.players.size),
                                     color = BrandPurple,
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.Black
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.Black,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             } else {
-                                Text(
-                                    text = currentPlayer?.name?.uppercase() ?: "",
-                                    color = TextMuted,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = currentPlayer?.name?.uppercase() ?: "",
+                                        color = TextMuted,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    val streak = currentPlayer?.currentStreak ?: 0
+                                    if (streak >= 2) {
+                                        Text(
+                                            text = stringResource(id = R.string.streak_badge, streak),
+                                            color = DeckCoral,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Black
+                                        )
+                                    }
+                                }
                                 Text(
                                     text = stringResource(id = R.string.summary_pts, animatedScore),
                                     color = DeckGreen,
-                                    fontSize = 24.sp,
+                                    fontSize = 22.sp,
                                     fontWeight = FontWeight.Black
                                 )
                             }
@@ -363,10 +487,13 @@ private fun MainGameContent(
                         containerColor = DeckAmber,
                         cornerRadius = 14.dp,
                         shadowOffset = 2.dp,
-                        onClick = onFinishGame
+                        onClick = {
+                            GameAudioManager.playButtonClick()
+                            onFinishGame()
+                        }
                     ) {
                         Text(
-                            text = "🏆 BXH",
+                            text = stringResource(id = R.string.leaderboard_short),
                             color = InkBlack,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Black,
@@ -395,11 +522,14 @@ private fun MainGameContent(
                         text = "$modeTitle • $roundProgressStr",
                         color = InkBlack,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
                     if (engine.isTimeAttackEnabled && wheelPhase == ChaosWheelPhase.CARD) {
                         Text(
-                            text = "0:${secondsLeft.toString().padStart(2, '0')}",
+                            text = (if (isTimerPaused) "⏸ " else "") + "0:${secondsLeft.toString().padStart(2, '0')}",
                             color = if (secondsLeft <= 5) DeckCoral else BrandPurple,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Black
@@ -507,7 +637,7 @@ private fun MainGameContent(
 
                                     OutlinedTextField(
                                         value = challengeInput,
-                                        onValueChange = { challengeInput = it },
+                                        onValueChange = { challengeInput = it.take(MAX_CHALLENGE_INPUT_LENGTH) },
                                         placeholder = {
                                             Text(
                                                 text = stringResource(id = R.string.chaos_wheel_input_placeholder),
@@ -546,44 +676,71 @@ private fun MainGameContent(
                                         )
                                     )
 
-                                    // Suggestion chip + Points chips
+                                    // Suggestion + Reuse + Points chips
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        TactileCard(
-                                            containerColor = DeckBlue,
-                                            cornerRadius = 12.dp,
-                                            shadowOffset = 2.dp,
-                                            onClick = {
-                                                challengeInput = engine.drawSuggestionText(currentLang)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            TactileCard(
+                                                containerColor = DeckBlue,
+                                                cornerRadius = 12.dp,
+                                                shadowOffset = 2.dp,
+                                                onClick = {
+                                                    GameAudioManager.playCardSelect()
+                                                    challengeInput = engine.drawSuggestionText(currentLang)
+                                                }
+                                            ) {
+                                                Text(
+                                                    text = stringResource(id = R.string.chaos_wheel_random_idea),
+                                                    color = SurfaceWhite,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Black,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                                )
                                             }
-                                        ) {
-                                            Text(
-                                                text = stringResource(id = R.string.chaos_wheel_random_idea),
-                                                color = SurfaceWhite,
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Black,
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                            )
+
+                                            if (engine.lastCustomChallengeText.isNotEmpty() && challengeInput.isEmpty()) {
+                                                TactileCard(
+                                                    containerColor = DeckGreen,
+                                                    cornerRadius = 12.dp,
+                                                    shadowOffset = 2.dp,
+                                                    onClick = {
+                                                        GameAudioManager.playCardSelect()
+                                                        challengeInput = engine.lastCustomChallengeText
+                                                        selectedPoints = engine.lastCustomChallengePoints
+                                                    }
+                                                ) {
+                                                    Text(
+                                                        text = stringResource(id = R.string.chaos_wheel_reuse_challenge),
+                                                        color = SurfaceWhite,
+                                                        fontSize = 11.5.sp,
+                                                        fontWeight = FontWeight.Black,
+                                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp)
+                                                    )
+                                                }
+                                            }
                                         }
 
-                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                             listOf(10, 20, 30).forEach { pts ->
                                                 val isSelected = selectedPoints == pts
                                                 TactileCard(
                                                     containerColor = if (isSelected) BrandPurple else BackgroundCream,
                                                     cornerRadius = 12.dp,
                                                     shadowOffset = if (isSelected) 2.dp else 0.dp,
-                                                    onClick = { selectedPoints = pts }
+                                                    onClick = {
+                                                        GameAudioManager.playButtonClick()
+                                                        selectedPoints = pts
+                                                    }
                                                 ) {
                                                     Text(
                                                         text = "+$pts",
                                                         color = if (isSelected) SurfaceWhite else InkBlack,
                                                         fontSize = 12.sp,
                                                         fontWeight = FontWeight.Black,
-                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp)
                                                     )
                                                 }
                                             }
@@ -600,7 +757,6 @@ private fun MainGameContent(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            // Locked-in challenge banner
                             TactileCard(
                                 modifier = Modifier.fillMaxWidth(),
                                 containerColor = SurfaceWhite,
@@ -637,7 +793,10 @@ private fun MainGameContent(
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Black,
                                             modifier = Modifier
-                                                .clickable { wheelPhase = ChaosWheelPhase.INPUT }
+                                                .clickable {
+                                                    GameAudioManager.playButtonClick()
+                                                    setWheelPhase(ChaosWheelPhase.INPUT)
+                                                }
                                                 .padding(start = 10.dp, top = 4.dp, bottom = 4.dp)
                                         )
                                     }
@@ -648,7 +807,7 @@ private fun MainGameContent(
 
                             AnimatedContent(
                                 targetState = if (wheelPhase == ChaosWheelPhase.LANDED && landedPlayer != null) {
-                                    landedPlayer!!.name
+                                    landedPlayer.name
                                 } else null,
                                 transitionSpec = {
                                     (fadeIn(tween(220)) + scaleIn(
@@ -703,9 +862,9 @@ private fun MainGameContent(
                                 },
                                 onSpinFinished = { selectedPlayer ->
                                     isSpinning = false
-                                    landedPlayer = selectedPlayer
+                                    landedPlayerId = selectedPlayer.id
                                     engine.selectPlayer(selectedPlayer)
-                                    wheelPhase = ChaosWheelPhase.LANDED
+                                    setWheelPhase(ChaosWheelPhase.LANDED)
                                 },
                                 modifier = Modifier.weight(1f)
                             )
@@ -721,10 +880,11 @@ private fun MainGameContent(
                                 wheelPhase == ChaosWheelPhase.CARD
                             ) secondsLeft else null,
                             revealImmediately = isChaosWheelMode,
+                            isDoubleXpActive = currentPlayer?.hasDoubleXpNext == true,
                             onFlipFinished = { isCardRevealed = true },
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(vertical = 16.dp)
+                                .padding(vertical = 14.dp)
                         )
                     }
                 }
@@ -759,38 +919,51 @@ private fun MainGameContent(
                                 stringResource(id = R.string.spin_now)
                             },
                             onClick = { triggerWheelSpin() },
-                            enabled = !isSpinning,
+                            enabled = !isSpinning && engine.players.size >= 2,
                             containerColor = DeckAmber,
-                            textColor = InkBlack
+                            textColor = InkBlack,
+                            playSound = false
                         )
                     }
                     isChaosWheelMode && actionPhase == ChaosWheelPhase.LANDED -> {
                         TactileButton(
                             text = stringResource(id = R.string.chaos_wheel_draw_card),
-                            onClick = { wheelPhase = ChaosWheelPhase.CARD },
+                            onClick = { setWheelPhase(ChaosWheelPhase.CARD) },
                             containerColor = BrandPurple
                         )
                     }
                     else -> {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            val cardPoints = currentCard?.let {
-                                engine.currentGameMode.calculatePoints(it, engine.isTimeAttackEnabled)
-                            } ?: 0
+                            val previewPoints = engine.previewEarnedPoints(currentCard, currentPlayer)
+                            val canInteractWithCard = isCardRevealed && !actionLocked && currentCard != null
+
                             ActionChoiceBar(
                                 badge = "✓",
-                                label = stringResource(id = R.string.action_done, cardPoints),
+                                label = stringResource(id = R.string.action_done, previewPoints),
                                 barColor = DeckGreen,
-                                enabled = !actionLocked,
+                                enabled = canInteractWithCard,
                                 onClick = {
-                                    if (actionLocked) return@ActionChoiceBar
+                                    if (!canInteractWithCard) return@ActionChoiceBar
                                     actionLocked = true
+                                    GameAudioManager.playActionDone()
+                                    val completedDeck = currentCard?.deckType?.name ?: "UNKNOWN"
+                                    val completedRound = engine.roundCount
                                     engine.completeCurrentChallenge()
-                                    if (engine.shouldShowInterstitial() && activity != null) {
-                                        AdMobManager.showInterstitial(activity) {}
-                                    }
+                                    AnalyticsTracker.trackChallengeCompleted(
+                                        modeId = engine.currentGameMode.id,
+                                        deckType = completedDeck,
+                                        roundNumber = completedRound,
+                                        earnedPoints = previewPoints
+                                    )
                                     if (isChaosWheelMode) {
                                         resetToNextChaosRound()
                                     }
+                                    // Safe Interstitial: never during Secret Round, Death Wheel spin, or Game Over
+                                    AdMobManager.maybeShowInterstitial(
+                                        context = context,
+                                        completedRounds = engine.completedRoundsCount,
+                                        canShowInGameState = engine.canShowInterstitialNow() && !isSpinning
+                                    )
                                 }
                             )
                             if (!isChaosWheelMode) {
@@ -798,11 +971,12 @@ private fun MainGameContent(
                                     badge = "↻",
                                     label = "${stringResource(id = R.string.action_replace)} (${currentPlayer?.replacesRemaining ?: 0})",
                                     barColor = DeckAmber,
-                                    enabled = (!actionLocked) && (currentPlayer?.replacesRemaining ?: 0) > 0,
-                                    onClick = { 
-                                        if (actionLocked) return@ActionChoiceBar
+                                    enabled = canInteractWithCard && (currentPlayer?.replacesRemaining ?: 0) > 0,
+                                    onClick = {
+                                        if (!canInteractWithCard) return@ActionChoiceBar
                                         actionLocked = true
-                                        engine.replaceCurrentCard() 
+                                        GameAudioManager.playCardSelect()
+                                        engine.replaceCurrentCard()
                                     }
                                 )
                             }
@@ -810,23 +984,48 @@ private fun MainGameContent(
                                 badge = "⏭",
                                 label = "${stringResource(id = R.string.action_skip)} (${currentPlayer?.skipsRemaining ?: 0})",
                                 barColor = DeckCoral,
-                                enabled = (!actionLocked) && (currentPlayer?.skipsRemaining ?: 0) > 0,
+                                enabled = canInteractWithCard && (currentPlayer?.skipsRemaining ?: 0) > 0,
                                 onClick = {
-                                    if (actionLocked) return@ActionChoiceBar
+                                    if (!canInteractWithCard) return@ActionChoiceBar
                                     actionLocked = true
+                                    GameAudioManager.playActionSkip()
                                     val skipped = engine.skipCurrentChallenge()
                                     if (skipped && isChaosWheelMode) {
                                         resetToNextChaosRound()
                                     }
                                 }
                             )
+
+                            // Voluntary Rewarded Ad option ONLY when out of both Skip & Replace tokens
+                            AnimatedVisibility(visible = showInGameRewardOption) {
+                                TactileButton(
+                                    text = stringResource(id = R.string.reward_ingame_button),
+                                    containerColor = BrandPurple,
+                                    height = 46.dp,
+                                    fontSize = 12.sp,
+                                    onClick = {
+                                        AdMobManager.showRewarded(
+                                            context = context,
+                                            placement = "in_game_out_of_tokens",
+                                            onRewardEarned = {
+                                                onGrantInGameRewardTokens()
+                                                GameAudioManager.playCelebrationFanfare()
+                                                Toast.makeText(context, rewardUnlockedMsg, Toast.LENGTH_SHORT).show()
+                                            },
+                                            onFailed = {
+                                                Toast.makeText(context, rewardFailedMsg, Toast.LENGTH_SHORT).show()
+                                            }
+                                        )
+                                    }
+                                )
+                            }
                         }
                     }
                 }
             }
         }
 
-        // Pháo giấy chúc mừng khi vòng quay dừng trúng người chơi
+        // Confetti burst when Chaos Wheel lands on a player
         ConfettiBurstOverlay(
             triggerKey = if (isChaosWheelMode && wheelPhase == ChaosWheelPhase.LANDED) {
                 "${engine.roundCount}_${landedPlayer?.id}"
@@ -886,7 +1085,9 @@ private fun ActionChoiceBar(
                 color = SurfaceWhite,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.5.sp
+                letterSpacing = 0.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

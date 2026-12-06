@@ -1,6 +1,5 @@
 package com.example.drinkordare.ui.screens
 
-import android.app.Activity
 import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -13,7 +12,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,13 +23,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,40 +38,68 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.drinkordare.R
 import com.example.drinkordare.ads.AdMobManager
+import com.example.drinkordare.analytics.AnalyticsTracker
 import com.example.drinkordare.audio.GameAudioManager
 import com.example.drinkordare.model.Player
 import com.example.drinkordare.ui.components.ConfettiBurstOverlay
-import com.example.drinkordare.ui.components.NeonButton
-import com.example.drinkordare.ui.theme.BackgroundBlack
-import com.example.drinkordare.ui.theme.CardDark
-import com.example.drinkordare.ui.theme.NeonAmber
-import com.example.drinkordare.ui.theme.NeonCyan
-import com.example.drinkordare.ui.theme.NeonPink
-import com.example.drinkordare.ui.theme.NeonPurple
-import com.example.drinkordare.ui.theme.TextPrimary
-import com.example.drinkordare.ui.theme.TextSecondary
+import com.example.drinkordare.ui.components.TactileButton
+import com.example.drinkordare.ui.components.TactileCard
+import com.example.drinkordare.ui.theme.BackgroundCream
+import com.example.drinkordare.ui.theme.BrandPurple
+import com.example.drinkordare.ui.theme.DeckAmber
+import com.example.drinkordare.ui.theme.DeckBlue
+import com.example.drinkordare.ui.theme.DeckCoral
+import com.example.drinkordare.ui.theme.DeckGreen
+import com.example.drinkordare.ui.theme.DeckViolet
+import com.example.drinkordare.ui.theme.InkBlack
+import com.example.drinkordare.ui.theme.SurfaceWhite
+import com.example.drinkordare.ui.theme.TextMuted
 import kotlinx.coroutines.delay
 
 @Composable
 fun SummaryScreen(
     players: List<Player>,
+    hasBonusUnlocked: Boolean,
+    onGrantBonusTokens: () -> Unit,
     onPlayAgain: () -> Unit,
     onBackToHome: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val rankedPlayers = remember(players) { players.sortedByDescending { it.score } }
     var animateScores by remember { mutableStateOf(false) }
+    var rewardClaimedLocally by rememberSaveable { mutableStateOf(hasBonusUnlocked) }
     val context = LocalContext.current
-    val activity = context as? Activity
+    val isRewardedReady = AdMobManager.isRewardedReady
+
+    val rewardUnlockedToast = stringResource(id = R.string.reward_ad_unlocked_toast)
+    val rewardFailedToast = stringResource(id = R.string.reward_ad_failed_toast)
 
     LaunchedEffect(Unit) {
         animateScores = true
         GameAudioManager.playCelebrationFanfare()
         AdMobManager.loadRewarded(context)
+    }
+
+    LaunchedEffect(isRewardedReady) {
+        if (isRewardedReady && !rewardClaimedLocally) {
+            AnalyticsTracker.trackRewardedAdAvailable("summary_bonus")
+        }
+    }
+
+    val daredevil = remember(players) {
+        players.filter { it.completedCount > 0 }.maxByOrNull { it.completedCount }
+    }
+    val dodger = remember(players) {
+        players.filter { it.skipsUsed + it.replacesUsed > 0 }
+            .maxByOrNull { it.skipsUsed + it.replacesUsed }
+    }
+    val streakKing = remember(players) {
+        players.filter { it.bestStreak >= 2 }.maxByOrNull { it.bestStreak }
     }
 
     val infiniteTransition = rememberInfiniteTransition(label = "champion_pulse")
@@ -90,7 +116,7 @@ fun SummaryScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(BackgroundBlack)
+            .background(BackgroundCream)
     ) {
         Column(
             modifier = Modifier
@@ -101,75 +127,137 @@ fun SummaryScreen(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(id = R.string.summary_winner_title),
-                    color = NeonCyan,
+                    color = BrandPurple,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.5.sp
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 1.2.sp
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = stringResource(id = R.string.summary_leaderboard),
-                    color = TextPrimary,
-                    fontSize = 24.sp,
+                    color = InkBlack,
+                    fontSize = 23.sp,
                     fontWeight = FontWeight.Black
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 LazyColumn(
+                    modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     itemsIndexed(rankedPlayers, key = { _, p -> p.id }) { index, player ->
                         val rankColor = when (index) {
-                            0 -> NeonAmber
-                            1 -> NeonCyan
-                            2 -> NeonPink
-                            else -> NeonPurple
+                            0 -> DeckAmber
+                            1 -> DeckGreen
+                            2 -> DeckBlue
+                            else -> SurfaceWhite
                         }
+                        val isLightSurface = index > 2
                         LeaderboardRankRow(
                             index = index,
                             player = player,
-                            rankColor = rankColor,
+                            cardColor = rankColor,
+                            isLightSurface = isLightSurface,
                             animateScore = animateScores,
                             extraScale = if (index == 0) championScale else 1f
                         )
                     }
+
+                    if (daredevil != null || dodger != null || streakKing != null) {
+                        item(key = "party_awards_section") {
+                            Column(
+                                modifier = Modifier.padding(top = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(id = R.string.summary_awards_title),
+                                    color = TextMuted,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = 1.sp
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (daredevil != null) {
+                                        PartyAwardChip(
+                                            title = stringResource(id = R.string.award_daredevil),
+                                            playerName = daredevil.name,
+                                            stat = stringResource(id = R.string.award_completed_stat, daredevil.completedCount),
+                                            accent = DeckCoral,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    if (streakKing != null) {
+                                        PartyAwardChip(
+                                            title = stringResource(id = R.string.award_streak),
+                                            playerName = streakKing.name,
+                                            stat = stringResource(id = R.string.award_streak_stat, streakKing.bestStreak),
+                                            accent = BrandPurple,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    if (dodger != null) {
+                                        PartyAwardChip(
+                                            title = stringResource(id = R.string.award_dodger),
+                                            playerName = dodger.name,
+                                            stat = stringResource(id = R.string.award_dodged_stat, dodger.skipsUsed + dodger.replacesUsed),
+                                            accent = DeckViolet,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
+            Spacer(modifier = Modifier.height(12.dp))
+
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                NeonButton(
-                    text = "🎁 WATCH AD FOR +2 BONUS TOKENS",
-                    onClick = {
-                        if (activity != null) {
-                            AdMobManager.showRewarded(
-                                context = activity,
-                                onRewardEarned = {
-                                    Toast.makeText(context, "Bonus +2 Tokens Unlocked!", Toast.LENGTH_SHORT).show()
-                                },
-                                onFailed = {
-                                    Toast.makeText(context, "Failed to load ad. Check connection.", Toast.LENGTH_SHORT).show()
-                                }
-                            )
-                        }
+                TactileButton(
+                    text = if (rewardClaimedLocally) {
+                        stringResource(id = R.string.reward_summary_claimed)
+                    } else {
+                        stringResource(id = R.string.reward_summary_button)
                     },
-                    isPrimaryGradient = false,
-                    accentColor = NeonAmber
+                    enabled = !rewardClaimedLocally,
+                    containerColor = if (rewardClaimedLocally) DeckGreen else DeckAmber,
+                    textColor = if (rewardClaimedLocally) SurfaceWhite else InkBlack,
+                    fontSize = 12.sp,
+                    height = 50.dp,
+                    onClick = {
+                        AdMobManager.showRewarded(
+                            context = context,
+                            placement = "summary_bonus",
+                            onRewardEarned = {
+                                rewardClaimedLocally = true
+                                onGrantBonusTokens()
+                                GameAudioManager.playCelebrationFanfare()
+                                Toast.makeText(context, rewardUnlockedToast, Toast.LENGTH_SHORT).show()
+                            },
+                            onFailed = {
+                                Toast.makeText(context, rewardFailedToast, Toast.LENGTH_SHORT).show()
+                            }
+                        )
+                    }
                 )
-                NeonButton(
+                TactileButton(
                     text = stringResource(id = R.string.summary_play_again),
                     onClick = onPlayAgain,
-                    isPrimaryGradient = true
+                    containerColor = BrandPurple
                 )
-                NeonButton(
+                TactileButton(
                     text = stringResource(id = R.string.summary_home),
                     onClick = onBackToHome,
-                    isPrimaryGradient = false,
-                    accentColor = TextSecondary
+                    containerColor = SurfaceWhite,
+                    textColor = InkBlack
                 )
             }
         }
 
-        // Pháo giấy chúc mừng nhà vô địch khi vào màn tổng kết
         ConfettiBurstOverlay(
             triggerKey = rankedPlayers.firstOrNull()?.id ?: "summary",
             originYFraction = 0.22f,
@@ -179,10 +267,58 @@ fun SummaryScreen(
 }
 
 @Composable
+private fun PartyAwardChip(
+    title: String,
+    playerName: String,
+    stat: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    TactileCard(
+        modifier = modifier,
+        containerColor = SurfaceWhite,
+        cornerRadius = 14.dp,
+        shadowOffset = 2.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                color = accent,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Black,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = playerName,
+                color = InkBlack,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = stat,
+                color = TextMuted,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
 private fun LeaderboardRankRow(
     index: Int,
     player: Player,
-    rankColor: Color,
+    cardColor: Color,
+    isLightSurface: Boolean,
     animateScore: Boolean,
     extraScale: Float
 ) {
@@ -212,8 +348,13 @@ private fun LeaderboardRankRow(
         2 -> "🥉 #3"
         else -> "#${index + 1}"
     }
+    val textColor = when {
+        index == 0 -> InkBlack
+        isLightSurface -> InkBlack
+        else -> SurfaceWhite
+    }
 
-    Row(
+    TactileCard(
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer {
@@ -222,24 +363,33 @@ private fun LeaderboardRankRow(
                 val s = (0.92f + 0.08f * p) * extraScale
                 scaleX = s
                 scaleY = s
-            }
-            .background(CardDark, RoundedCornerShape(14.dp))
-            .border(if (index == 0) 2.dp else 1.5.dp, rankColor, RoundedCornerShape(14.dp))
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+            },
+        containerColor = cardColor,
+        cornerRadius = 15.dp,
+        shadowOffset = if (index == 0) 4.dp else 3.dp
     ) {
-        Text(
-            text = "$rankBadge  ${player.name}",
-            color = TextPrimary,
-            fontSize = 16.sp,
-            fontWeight = if (index == 0) FontWeight.Black else FontWeight.Bold
-        )
-        Text(
-            text = stringResource(id = R.string.summary_pts, displayedScore),
-            color = rankColor,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Black
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "$rankBadge  ${player.name}",
+                color = textColor,
+                fontSize = 16.sp,
+                fontWeight = if (index == 0) FontWeight.Black else FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = stringResource(id = R.string.summary_pts, displayedScore),
+                color = textColor,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Black
+            )
+        }
     }
 }

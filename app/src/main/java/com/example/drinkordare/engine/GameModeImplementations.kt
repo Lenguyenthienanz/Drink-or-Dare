@@ -9,7 +9,6 @@ import com.example.drinkordare.ui.theme.BrandPurple
 import com.example.drinkordare.ui.theme.DeckAmber
 import com.example.drinkordare.ui.theme.DeckBlue
 import com.example.drinkordare.ui.theme.DeckCoral
-import com.example.drinkordare.ui.theme.DeckGreen
 import com.example.drinkordare.ui.theme.DeckViolet
 
 object GameModes {
@@ -41,17 +40,16 @@ class PartyClassicGameMode : GameMode {
     override val defaultTimeLimitSeconds: Int? = null
     override val defaultDecks: Set<DeckType> = setOf(DeckType.TRUTH, DeckType.DARE)
 
-    override fun getTitle(language: AppLanguage): String =
-        if (language == AppLanguage.ENGLISH) "Party Classic" else "Party Classic"
+    override fun getTitle(language: AppLanguage): String = "Party Classic"
 
     override fun getSubtitle(language: AppLanguage): String =
         if (language == AppLanguage.ENGLISH) "Pass Phone • Safe & Fun" else "Chuyền máy • An toàn"
 
     override fun getDescription(language: AppLanguage): String =
         if (language == AppLanguage.ENGLISH)
-            "Classic pass-the-phone Truth or Dare with free Skip & Replace power-ups for everyone."
+            "Classic pass-the-phone Truth or Dare with free Skip & Replace tokens for everyone."
         else
-            "Chế độ chuyền máy truyền thống kết hợp Thật hay Thách với các quyền năng Skip & Replace."
+            "Chế độ chuyền máy truyền thống kết hợp Thật hay Thách cùng lượt Skip & Replace miễn phí."
 
     override fun filterCards(
         allCards: List<ChallengeCard>,
@@ -73,17 +71,16 @@ class ChaosWheelGameMode : GameMode {
     override val defaultTimeLimitSeconds: Int? = null
     override val defaultDecks: Set<DeckType> = setOf(DeckType.CHAOS, DeckType.DARE, DeckType.TRUTH, DeckType.SPICY)
 
-    override fun getTitle(language: AppLanguage): String =
-        if (language == AppLanguage.ENGLISH) "Chaos Wheel" else "Chaos Wheel"
+    override fun getTitle(language: AppLanguage): String = "Chaos Wheel"
 
     override fun getSubtitle(language: AppLanguage): String =
         if (language == AppLanguage.ENGLISH) "Custom Dare • Spin Fate" else "Nhập thử thách • Quay tên"
 
     override fun getDescription(language: AppLanguage): String =
         if (language == AppLanguage.ENGLISH)
-            "Agree on a custom challenge or penalty as a group, then spin the wheel to see who takes it!"
+            "Agree on a custom challenge together, then spin the wheel to see who takes it!"
         else
-            "Cả nhóm thống nhất nhập 1 thử thách hoặc hình phạt, sau đó quay vòng quay để xem ai sẽ nhận!"
+            "Cả nhóm thống nhất nhập 1 thử thách vui, sau đó quay vòng quay để xem ai sẽ nhận!"
 
     override fun filterCards(
         allCards: List<ChallengeCard>,
@@ -105,26 +102,25 @@ class ChaosTimeAttackGameMode : GameMode {
     override val defaultTimeLimitSeconds: Int = 15
     override val defaultDecks: Set<DeckType> = setOf(DeckType.CHAOS, DeckType.DARE)
 
-    override fun getTitle(language: AppLanguage): String =
-        if (language == AppLanguage.ENGLISH) "Chaos Time Attack" else "Chaos Time Attack"
+    override fun getTitle(language: AppLanguage): String = "Chaos Time Attack"
 
     override fun getSubtitle(language: AppLanguage): String =
-        if (language == AppLanguage.ENGLISH) "15s Timer • Sudden Death" else "15s Đếm ngược • Kịch tính"
+        if (language == AppLanguage.ENGLISH) "15s Timer • Speed Bonus" else "15s Đếm ngược • Kịch tính"
 
     override fun getDescription(language: AppLanguage): String =
         if (language == AppLanguage.ENGLISH)
-            "Fast-paced 15s turn timer with chaotic group mini-dares and bonus speed points!"
+            "Fast-paced 15s turn timer with chaotic group dares and +5 speed bonus points!"
         else
-            "Tốc độ cao với 15s mỗi lượt, nhóm thử thách bất ngờ và thưởng thêm điểm tốc độ!"
+            "Tốc độ cao 15 giây mỗi lượt, thử thách nhóm sôi động và thưởng thêm +5 điểm tốc độ!"
 
     override fun filterCards(
         allCards: List<ChallengeCard>,
         selectedDecks: Set<DeckType>,
         maxDifficulty: DifficultyLevel
     ): List<ChallengeCard> {
+        val activeDecks = selectedDecks.ifEmpty { defaultDecks }
         return allCards.filter { card ->
-            (card.deckType == DeckType.CHAOS || card.deckType in selectedDecks) &&
-                    card.difficulty.levelOrder <= maxDifficulty.levelOrder
+            card.deckType in activeDecks && card.difficulty.levelOrder <= maxDifficulty.levelOrder
         }
     }
 
@@ -142,26 +138,25 @@ class SpicyCouplesGameMode : GameMode {
     override val defaultTimeLimitSeconds: Int? = null
     override val defaultDecks: Set<DeckType> = setOf(DeckType.SPICY, DeckType.TRUTH)
 
-    override fun getTitle(language: AppLanguage): String =
-        if (language == AppLanguage.ENGLISH) "Spicy Couples" else "Spicy Couples"
+    override fun getTitle(language: AppLanguage): String = "Spicy Couples"
 
     override fun getSubtitle(language: AppLanguage): String =
-        if (language == AppLanguage.ENGLISH) "Intimate Truths • Bold Dares" else "Táo bạo • Thật lòng"
+        if (language == AppLanguage.ENGLISH) "Playful Truths • Bold Dares" else "Táo bạo • Thật lòng"
 
     override fun getDescription(language: AppLanguage): String =
         if (language == AppLanguage.ENGLISH)
-            "Intimate truths and bold dares designed for couples or close pairs."
+            "Playful romantic truths and bold dares designed for couples or close friends."
         else
-            "Những câu hỏi thật lòng và thử thách táo bạo dành cho cặp đôi hoặc bạn thân."
+            "Những câu hỏi thật lòng và thử thách táo bạo dành cho cặp đôi hoặc nhóm bạn thân."
 
     override fun filterCards(
         allCards: List<ChallengeCard>,
         selectedDecks: Set<DeckType>,
         maxDifficulty: DifficultyLevel
     ): List<ChallengeCard> {
+        val activeDecks = selectedDecks.ifEmpty { defaultDecks }
         return allCards.filter { card ->
-            (card.deckType == DeckType.SPICY || card.deckType in selectedDecks) &&
-                    card.difficulty.levelOrder <= maxDifficulty.levelOrder
+            card.deckType in activeDecks && card.difficulty.levelOrder <= maxDifficulty.levelOrder
         }
     }
 }
@@ -173,27 +168,40 @@ class MysteryRouletteGameMode : GameMode {
     override val minPlayers: Int = 2
     override val maxPlayers: Int = 10
     override val defaultTimeLimitSeconds: Int? = null
-    override val defaultDecks: Set<DeckType> = setOf(DeckType.MYSTERY, DeckType.TRUTH, DeckType.DARE)
+    override val defaultDecks: Set<DeckType> = setOf(DeckType.MYSTERY, DeckType.CHAOS, DeckType.DARE)
 
-    override fun getTitle(language: AppLanguage): String =
-        if (language == AppLanguage.ENGLISH) "Mystery Roulette" else "Mystery Roulette"
+    override fun getTitle(language: AppLanguage): String = "Mystery Roulette"
 
     override fun getSubtitle(language: AppLanguage): String =
-        if (language == AppLanguage.ENGLISH) "Random Bonuses • Power Tokens" else "Vòng quay bí ẩn • Thưởng ngẫu nhiên"
+        if (language == AppLanguage.ENGLISH) "Power Cards • 2X & Swaps" else "Thẻ quyền năng • X2 & Đảo điểm"
 
     override fun getDescription(language: AppLanguage): String =
         if (language == AppLanguage.ENGLISH)
-            "Unpredictable card draws with instant XP boosts, power tokens, and duel challenges!"
+            "Unpredictable draws packed with real 2X XP boosts, token revives, and score swaps!"
         else
-            "Rút thẻ bí ẩn với các hiệu ứng cộng điểm, thẻ quyền lực và thách đấu ngẫu nhiên!"
+            "Rút thẻ quyền năng thực thụ với hiệu ứng X2 điểm, hồi phục Skip/Replace và đảo bảng xếp hạng!"
 
     override fun filterCards(
         allCards: List<ChallengeCard>,
         selectedDecks: Set<DeckType>,
         maxDifficulty: DifficultyLevel
     ): List<ChallengeCard> {
-        return allCards.filter { card ->
-            card.deckType in selectedDecks && card.difficulty.levelOrder <= maxDifficulty.levelOrder
+        val activeDecks = selectedDecks.ifEmpty { defaultDecks }
+        val filtered = allCards.filter { card ->
+            card.deckType in activeDecks && card.difficulty.levelOrder <= maxDifficulty.levelOrder
         }
+        // Boost Mystery card representation when MYSTERY is selected so power effects shine
+        val mysteryCards = filtered.filter { it.deckType == DeckType.MYSTERY }
+        return if (mysteryCards.isNotEmpty() && activeDecks.size > 1) {
+            val others = filtered.filterNot { it.deckType == DeckType.MYSTERY }
+            mysteryCards + others.take(mysteryCards.size * 2)
+        } else {
+            filtered
+        }
+    }
+
+    override fun calculatePoints(card: ChallengeCard, isTimeAttack: Boolean): Int {
+        val mysteryBonus = if (card.deckType == DeckType.MYSTERY) 5 else 0
+        return card.points + mysteryBonus
     }
 }

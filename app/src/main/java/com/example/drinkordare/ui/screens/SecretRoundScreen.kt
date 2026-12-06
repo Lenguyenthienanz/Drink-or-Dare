@@ -3,7 +3,6 @@ package com.example.drinkordare.ui.screens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -23,7 +22,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,8 +70,8 @@ fun SecretRoundScreen(
     val selectedIndex = manager.selectedCardIndex
     val selectedChallenge = manager.selectedSecretChallenge
 
-    // Giữ lưới 6 thẻ đủ lâu để người chơi xem thẻ vừa chọn lật 3D và 5 thẻ còn lại mờ đi
     var showExpandedOverlay by remember(cards) { mutableStateOf(false) }
+    var actionLocked by remember(cards) { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         GameAudioManager.playSuspenseStart()
@@ -82,6 +83,13 @@ fun SecretRoundScreen(
             showExpandedOverlay = true
         } else {
             showExpandedOverlay = false
+        }
+    }
+
+    LaunchedEffect(actionLocked) {
+        if (actionLocked) {
+            delay(600L)
+            actionLocked = false
         }
     }
 
@@ -137,7 +145,7 @@ fun SecretRoundScreen(
             }
         }
 
-        // 2. Center View: Lưới 6 thẻ lật 3D -> Chuyển mượt sang thẻ phóng to
+        // 2. Center View: 6-card 3D flip grid -> expanded card
         AnimatedContent(
             targetState = showExpandedOverlay && selectedChallenge != null,
             transitionSpec = {
@@ -224,6 +232,7 @@ fun SecretRoundScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
                             .padding(20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.SpaceBetween
@@ -248,7 +257,7 @@ fun SecretRoundScreen(
                             fontWeight = FontWeight.ExtraBold,
                             textAlign = TextAlign.Center,
                             lineHeight = 28.sp,
-                            modifier = Modifier.padding(vertical = 12.dp)
+                            modifier = Modifier.padding(vertical = 16.dp)
                         )
 
                         Text(
@@ -263,7 +272,7 @@ fun SecretRoundScreen(
             }
         }
 
-        // 3. Action Buttons sau khi thẻ đã mở rộng
+        // 3. Action Buttons (debounced)
         AnimatedContent(
             targetState = showExpandedOverlay && selectedChallenge != null,
             transitionSpec = {
@@ -282,16 +291,24 @@ fun SecretRoundScreen(
                 ) {
                     TactileButton(
                         text = stringResource(id = R.string.action_done, selectedChallenge.points),
+                        enabled = !actionLocked,
+                        playSound = false,
                         onClick = {
-                            GameAudioManager.playButtonClick()
+                            if (actionLocked) return@TactileButton
+                            actionLocked = true
+                            GameAudioManager.playActionDone()
                             onComplete(selectedChallenge.points)
                         },
                         containerColor = DeckGreen
                     )
                     TactileButton(
-                        text = stringResource(id = R.string.action_skip, 1),
+                        text = stringResource(id = R.string.action_skip_free),
+                        enabled = !actionLocked,
+                        playSound = false,
                         onClick = {
-                            GameAudioManager.playButtonClick()
+                            if (actionLocked) return@TactileButton
+                            actionLocked = true
+                            GameAudioManager.playActionSkip()
                             onSkip()
                         },
                         containerColor = DeckCoral

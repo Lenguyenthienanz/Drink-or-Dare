@@ -30,7 +30,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,8 +53,10 @@ import androidx.compose.ui.unit.sp
 import com.example.drinkordare.R
 import com.example.drinkordare.audio.GameAudioManager
 import com.example.drinkordare.data.LanguageManager
+import com.example.drinkordare.model.CardEffect
 import com.example.drinkordare.model.ChallengeCard
 import com.example.drinkordare.ui.theme.BrandPurple
+import com.example.drinkordare.ui.theme.DeckAmber
 import com.example.drinkordare.ui.theme.DeckCoral
 import com.example.drinkordare.ui.theme.InkBlack
 import com.example.drinkordare.ui.theme.SurfaceWhite
@@ -65,6 +69,7 @@ fun PlayingCardView(
     card: ChallengeCard?,
     timeLeftSeconds: Int?,
     revealImmediately: Boolean = false,
+    isDoubleXpActive: Boolean = false,
     onFlipFinished: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -91,6 +96,7 @@ fun PlayingCardView(
             card = activeCard,
             timeLeftSeconds = timeLeftSeconds,
             revealImmediately = revealImmediately,
+            isDoubleXpActive = isDoubleXpActive,
             onFlipFinished = onFlipFinished,
             modifier = Modifier.fillMaxSize()
         )
@@ -102,6 +108,7 @@ private fun SinglePlayingCard(
     card: ChallengeCard?,
     timeLeftSeconds: Int?,
     revealImmediately: Boolean,
+    isDoubleXpActive: Boolean,
     onFlipFinished: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -114,7 +121,6 @@ private fun SinglePlayingCard(
         Animatable(if (revealImmediately || card == null) 180f else 0f)
     }
 
-    // Tự động lật sau một nhịp ngắn nếu người chơi không chạm sớm
     LaunchedEffect(card?.id, revealImmediately) {
         if (card == null) {
             onFlipFinished()
@@ -125,19 +131,18 @@ private fun SinglePlayingCard(
             flipAnim.snapTo(180f)
             onFlipFinished()
         } else {
-            delay(750L)
+            delay(650L)
             isRevealed = true
         }
     }
 
-    // Thực hiện animation lật 3D mượt từ 0 -> 180 độ khi isRevealed = true
     LaunchedEffect(card?.id, isRevealed) {
         if (card != null && isRevealed && !revealImmediately && flipAnim.value < 180f) {
             GameAudioManager.playCardFlip()
             flipAnim.animateTo(
                 targetValue = 180f,
                 animationSpec = tween(
-                    durationMillis = 440,
+                    durationMillis = 420,
                     easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
                 )
             )
@@ -147,20 +152,8 @@ private fun SinglePlayingCard(
 
     val flipAngle = flipAnim.value
     val isShowingBack = flipAngle < 90f
-    // Khi vượt 90 độ, chuyển từ +90 về -90 -> 0 để lật liên tục 180 độ như thẻ bài thật
     val renderedRotationY = if (isShowingBack) flipAngle else flipAngle - 180f
     val flipLiftScale = 1f + 0.055f * sin((flipAngle / 180f) * PI.toFloat())
-
-    val infiniteTransition = rememberInfiniteTransition(label = "card_back_pulse")
-    val backIconScale by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.09f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "back_icon_pulse"
-    )
 
     val isUrgent = timeLeftSeconds != null && timeLeftSeconds <= 5
     val timerScale by animateFloatAsState(
@@ -188,12 +181,24 @@ private fun SinglePlayingCard(
         shadowOffset = 6.dp,
         onClick = if (isShowingBack && card != null && !isRevealed) {
             {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                GameAudioManager.triggerHaptic(haptic, HapticFeedbackType.TextHandleMove)
                 isRevealed = true
             }
         } else null
     ) {
         if (isShowingBack) {
+            // Chỉ chạy infinite pulse khi mặt sau đang hiển thị
+            val infiniteTransition = rememberInfiniteTransition(label = "card_back_pulse")
+            val backIconScale by infiniteTransition.animateFloat(
+                initialValue = 1f,
+                targetValue = 1.09f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "back_icon_pulse"
+            )
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -229,7 +234,8 @@ private fun SinglePlayingCard(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(24.dp),
+                    .verticalScroll(rememberScrollState())
+                    .padding(22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -251,6 +257,26 @@ private fun SinglePlayingCard(
                     )
                 }
 
+                if (isDoubleXpActive || (card != null && card.effect != CardEffect.NONE)) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .background(DeckAmber.copy(alpha = 0.22f), RoundedCornerShape(50))
+                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = if (isDoubleXpActive) {
+                                stringResource(id = R.string.badge_double_xp_active)
+                            } else {
+                                stringResource(id = R.string.badge_power_card)
+                            },
+                            color = InkBlack,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                    }
+                }
+
                 if (timeLeftSeconds != null) {
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
@@ -265,18 +291,18 @@ private fun SinglePlayingCard(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
                 Text(
                     text = card?.getText(currentLang) ?: "",
                     color = InkBlack,
-                    fontSize = 21.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.ExtraBold,
                     textAlign = TextAlign.Center,
-                    lineHeight = 30.sp
+                    lineHeight = 28.sp
                 )
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
                     text = stringResource(id = R.string.points_format, card?.points ?: 0),

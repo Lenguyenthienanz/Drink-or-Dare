@@ -4,127 +4,277 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
 import com.example.drinkordare.data.AppLanguage
 import com.example.drinkordare.data.DefaultCardsRepository
 import com.example.drinkordare.data.LanguageManager
+import com.example.drinkordare.model.CardEffect
 import com.example.drinkordare.model.ChallengeCard
 import com.example.drinkordare.model.DeckType
 import com.example.drinkordare.model.DifficultyLevel
 import com.example.drinkordare.model.Player
 import kotlin.random.Random
 
-import androidx.lifecycle.SavedStateHandle
-
 class GameEngine(private val savedStateHandle: SavedStateHandle? = null) {
 
-    @set:JvmName("setPlayersInternal")
-    var players: List<Player>
-        get() = savedStateHandle?.get<List<Player>>("engine_players") ?: _players
-        private set(value) {
-            _players = value
-            savedStateHandle?.set("engine_players", value)
-        }
-    private var _players by mutableStateOf<List<Player>>(emptyList())
+    companion object {
+        private const val KEY_PLAYERS = "engine_players"
+        private const val KEY_GAME_MODE = "engine_game_mode"
+        private const val KEY_CURRENT_PLAYER_INDEX = "engine_current_player_index"
+        private const val KEY_CURRENT_CARD = "engine_current_card"
+        private const val KEY_SELECTED_DECKS = "engine_selected_decks"
+        private const val KEY_SELECTED_DIFFICULTY = "engine_selected_difficulty"
+        private const val KEY_IS_TIME_ATTACK = "engine_is_time_attack_enabled"
+        private const val KEY_TIME_ATTACK_SECONDS = "engine_time_attack_seconds"
+        private const val KEY_TOTAL_ROUNDS = "engine_total_rounds"
+        private const val KEY_IS_GAME_OVER = "engine_is_game_over"
+        private const val KEY_ROUND_COUNT = "engine_round_count"
+        private const val KEY_COMPLETED_ROUNDS = "engine_completed_rounds"
+        private const val KEY_USED_CARD_IDS = "engine_used_card_ids"
+        private const val KEY_RECENT_CARD_IDS = "engine_recent_card_ids"
+        private const val KEY_PENDING_BONUS_SKIPS = "engine_pending_bonus_skips"
+        private const val KEY_PENDING_BONUS_REPLACES = "engine_pending_bonus_replaces"
+        private const val KEY_LAST_CUSTOM_CHALLENGE = "engine_last_custom_challenge"
+        private const val KEY_LAST_CUSTOM_POINTS = "engine_last_custom_points"
+
+        const val DEFAULT_SKIPS = 2
+        const val DEFAULT_REPLACES = 2
+        const val STREAK_THRESHOLD = 3
+        const val STREAK_BONUS_POINTS = 5
+        private const val RECENT_COOLDOWN_WINDOW = 8
+    }
 
     val secretRoundManager = SecretRoundManager(savedStateHandle)
 
+    private var _players by mutableStateOf<List<Player>>(
+        savedStateHandle?.get<ArrayList<Player>>(KEY_PLAYERS)?.toList() ?: emptyList()
+    )
+    @set:JvmName("setPlayersInternal")
+    var players: List<Player>
+        get() = _players
+        private set(value) {
+            _players = value
+            savedStateHandle?.set(KEY_PLAYERS, ArrayList(value))
+        }
+
+    private var _currentGameMode by mutableStateOf<GameMode>(
+        savedStateHandle?.get<String>(KEY_GAME_MODE)?.let { GameModes.getById(it) }
+            ?: GameModes.PARTY_CLASSIC
+    )
     var currentGameMode: GameMode
-        get() = savedStateHandle?.get<String>("engine_game_mode")?.let { GameModes.getById(it) } ?: _currentGameMode
+        get() = _currentGameMode
         private set(value) {
             _currentGameMode = value
-            savedStateHandle?.set("engine_game_mode", value.id)
+            savedStateHandle?.set(KEY_GAME_MODE, value.id)
         }
-    private var _currentGameMode by mutableStateOf<GameMode>(GameModes.PARTY_CLASSIC)
 
+    private var _currentPlayerIndex by mutableIntStateOf(
+        savedStateHandle?.get<Int>(KEY_CURRENT_PLAYER_INDEX) ?: 0
+    )
     var currentPlayerIndex: Int
-        get() = savedStateHandle?.get<Int>("engine_current_player_index") ?: _currentPlayerIndex
+        get() = _currentPlayerIndex
         private set(value) {
             _currentPlayerIndex = value
-            savedStateHandle?.set("engine_current_player_index", value)
+            savedStateHandle?.set(KEY_CURRENT_PLAYER_INDEX, value)
         }
-    private var _currentPlayerIndex by mutableIntStateOf(0)
 
+    private var _currentCard by mutableStateOf(
+        savedStateHandle?.get<ChallengeCard>(KEY_CURRENT_CARD)
+    )
     var currentCard: ChallengeCard?
-        get() = savedStateHandle?.get<ChallengeCard>("engine_current_card") ?: _currentCard
+        get() = _currentCard
         private set(value) {
             _currentCard = value
-            savedStateHandle?.set("engine_current_card", value)
+            savedStateHandle?.set(KEY_CURRENT_CARD, value)
         }
-    private var _currentCard by mutableStateOf<ChallengeCard?>(null)
 
+    private var _selectedDecks by mutableStateOf(
+        savedStateHandle?.get<ArrayList<String>>(KEY_SELECTED_DECKS)
+            ?.mapNotNull { name -> DeckType.entries.find { it.name == name } }
+            ?.toSet()
+            ?.ifEmpty { null }
+            ?: setOf(DeckType.TRUTH, DeckType.DARE)
+    )
     var selectedDecks: Set<DeckType>
-        get() = savedStateHandle?.get<List<DeckType>>("engine_selected_decks")?.toSet() ?: _selectedDecks
+        get() = _selectedDecks
         private set(value) {
             _selectedDecks = value
-            savedStateHandle?.set("engine_selected_decks", value.toList())
+            savedStateHandle?.set(KEY_SELECTED_DECKS, ArrayList(value.map { it.name }))
         }
-    private var _selectedDecks by mutableStateOf(setOf(DeckType.TRUTH, DeckType.DARE))
 
+    private var _selectedDifficulty by mutableStateOf(
+        savedStateHandle?.get<String>(KEY_SELECTED_DIFFICULTY)
+            ?.let { name -> DifficultyLevel.entries.find { it.name == name } }
+            ?: DifficultyLevel.NORMAL
+    )
     var selectedDifficulty: DifficultyLevel
-        get() = savedStateHandle?.get<DifficultyLevel>("engine_selected_difficulty") ?: _selectedDifficulty
+        get() = _selectedDifficulty
         private set(value) {
             _selectedDifficulty = value
-            savedStateHandle?.set("engine_selected_difficulty", value)
+            savedStateHandle?.set(KEY_SELECTED_DIFFICULTY, value.name)
         }
-    private var _selectedDifficulty by mutableStateOf(DifficultyLevel.NORMAL)
 
+    private var _isTimeAttackEnabled by mutableStateOf(
+        savedStateHandle?.get<Boolean>(KEY_IS_TIME_ATTACK) ?: false
+    )
     var isTimeAttackEnabled: Boolean
-        get() = savedStateHandle?.get<Boolean>("engine_is_time_attack_enabled") ?: _isTimeAttackEnabled
+        get() = _isTimeAttackEnabled
         private set(value) {
             _isTimeAttackEnabled = value
-            savedStateHandle?.set("engine_is_time_attack_enabled", value)
+            savedStateHandle?.set(KEY_IS_TIME_ATTACK, value)
         }
-    private var _isTimeAttackEnabled by mutableStateOf(false)
 
+    private var _timeAttackSeconds by mutableIntStateOf(
+        savedStateHandle?.get<Int>(KEY_TIME_ATTACK_SECONDS) ?: 20
+    )
     var timeAttackSeconds: Int
-        get() = savedStateHandle?.get<Int>("engine_time_attack_seconds") ?: _timeAttackSeconds
+        get() = _timeAttackSeconds
         private set(value) {
             _timeAttackSeconds = value
-            savedStateHandle?.set("engine_time_attack_seconds", value)
+            savedStateHandle?.set(KEY_TIME_ATTACK_SECONDS, value)
         }
-    private var _timeAttackSeconds by mutableIntStateOf(20)
 
+    private var _totalRounds by mutableIntStateOf(
+        savedStateHandle?.get<Int>(KEY_TOTAL_ROUNDS) ?: 15 // -1 for Unlimited
+    )
     var totalRounds: Int
-        get() = savedStateHandle?.get<Int>("engine_total_rounds") ?: _totalRounds
+        get() = _totalRounds
         private set(value) {
             _totalRounds = value
-            savedStateHandle?.set("engine_total_rounds", value)
+            savedStateHandle?.set(KEY_TOTAL_ROUNDS, value)
         }
-    private var _totalRounds by mutableIntStateOf(15) // -1 for Unlimited
 
+    private var _isGameOver by mutableStateOf(
+        savedStateHandle?.get<Boolean>(KEY_IS_GAME_OVER) ?: false
+    )
     var isGameOver: Boolean
-        get() = savedStateHandle?.get<Boolean>("engine_is_game_over") ?: _isGameOver
+        get() = _isGameOver
         private set(value) {
             _isGameOver = value
-            savedStateHandle?.set("engine_is_game_over", value)
+            savedStateHandle?.set(KEY_IS_GAME_OVER, value)
         }
-    private var _isGameOver by mutableStateOf(false)
 
     var statusMessage by mutableStateOf<String?>(null)
         private set
 
-    var roundCount by mutableIntStateOf(0)
-        private set
+    private var _roundCount by mutableIntStateOf(
+        savedStateHandle?.get<Int>(KEY_ROUND_COUNT) ?: 0
+    )
+    var roundCount: Int
+        get() = _roundCount
+        private set(value) {
+            _roundCount = value
+            savedStateHandle?.set(KEY_ROUND_COUNT, value)
+        }
 
-    var completedRoundsCount by mutableIntStateOf(0)
-        private set
+    private var _completedRoundsCount by mutableIntStateOf(
+        savedStateHandle?.get<Int>(KEY_COMPLETED_ROUNDS) ?: 0
+    )
+    var completedRoundsCount: Int
+        get() = _completedRoundsCount
+        private set(value) {
+            _completedRoundsCount = value
+            savedStateHandle?.set(KEY_COMPLETED_ROUNDS, value)
+        }
 
-    fun shouldShowInterstitial(): Boolean = completedRoundsCount > 0 && completedRoundsCount % 5 == 0
+    private var _pendingBonusSkips by mutableIntStateOf(
+        savedStateHandle?.get<Int>(KEY_PENDING_BONUS_SKIPS) ?: 0
+    )
+    val pendingBonusSkips: Int get() = _pendingBonusSkips
+
+    private var _pendingBonusReplaces by mutableIntStateOf(
+        savedStateHandle?.get<Int>(KEY_PENDING_BONUS_REPLACES) ?: 0
+    )
+    val pendingBonusReplaces: Int get() = _pendingBonusReplaces
+
+    private var _lastCustomChallengeText by mutableStateOf(
+        savedStateHandle?.get<String>(KEY_LAST_CUSTOM_CHALLENGE) ?: ""
+    )
+    val lastCustomChallengeText: String get() = _lastCustomChallengeText
+
+    private var _lastCustomChallengePoints by mutableIntStateOf(
+        savedStateHandle?.get<Int>(KEY_LAST_CUSTOM_POINTS) ?: 20
+    )
+    val lastCustomChallengePoints: Int get() = _lastCustomChallengePoints
 
     private var availableCards: MutableList<ChallengeCard> = mutableListOf()
-    private val usedCardIds: MutableSet<String> = mutableSetOf()
+    private val usedCardIds: MutableSet<String> =
+        savedStateHandle?.get<ArrayList<String>>(KEY_USED_CARD_IDS)?.toMutableSet() ?: mutableSetOf()
+    private val recentCardIds: ArrayDeque<String> = ArrayDeque(
+        savedStateHandle?.get<ArrayList<String>>(KEY_RECENT_CARD_IDS) ?: emptyList()
+    )
+    private val playerTurnQueue: ArrayDeque<Int> = ArrayDeque()
+    private val recentSuggestionIds: ArrayDeque<String> = ArrayDeque()
 
     val currentPlayer: Player?
         get() = players.getOrNull(currentPlayerIndex)
 
+    fun canShowInterstitialNow(): Boolean {
+        return completedRoundsCount > 0 &&
+            !isGameOver &&
+            !secretRoundManager.isSecretRoundActive
+    }
+
     fun setPlayers(newPlayers: List<Player>) {
-        players = newPlayers
+        players = newPlayers.toList()
         currentPlayerIndex = 0
+        playerTurnQueue.clear()
         roundCount = 0
         completedRoundsCount = 0
         isGameOver = false
         statusMessage = null
         secretRoundManager.reset()
+    }
+
+    fun grantNextMatchBonusTokens(extraSkips: Int = 1, extraReplaces: Int = 1) {
+        _pendingBonusSkips = (_pendingBonusSkips + extraSkips).coerceAtMost(3)
+        _pendingBonusReplaces = (_pendingBonusReplaces + extraReplaces).coerceAtMost(3)
+        savedStateHandle?.set(KEY_PENDING_BONUS_SKIPS, _pendingBonusSkips)
+        savedStateHandle?.set(KEY_PENDING_BONUS_REPLACES, _pendingBonusReplaces)
+    }
+
+    fun grantActivePlayerBonusTokens(extraSkips: Int = 1, extraReplaces: Int = 1): Boolean {
+        val active = currentPlayer ?: return false
+        players = players.mapIndexed { index, player ->
+            if (index == currentPlayerIndex) {
+                player.copy(
+                    skipsRemaining = player.skipsRemaining + extraSkips,
+                    replacesRemaining = player.replacesRemaining + extraReplaces
+                )
+            } else {
+                player
+            }
+        }
+        statusMessage = if (isEnglish()) {
+            "🎁 ${active.name} received +$extraSkips Skip & +$extraReplaces Replace!"
+        } else {
+            "🎁 ${active.name} nhận thêm +$extraSkips Skip & +$extraReplaces Replace!"
+        }
+        return true
+    }
+
+    fun resetPlayersForPlayAgain() {
+        val skips = DEFAULT_SKIPS + _pendingBonusSkips
+        val replaces = DEFAULT_REPLACES + _pendingBonusReplaces
+        _pendingBonusSkips = 0
+        _pendingBonusReplaces = 0
+        savedStateHandle?.set(KEY_PENDING_BONUS_SKIPS, 0)
+        savedStateHandle?.set(KEY_PENDING_BONUS_REPLACES, 0)
+
+        val reset = players.map {
+            it.copy(
+                score = 0,
+                skipsRemaining = skips,
+                replacesRemaining = replaces,
+                completedCount = 0,
+                skipsUsed = 0,
+                replacesUsed = 0,
+                currentStreak = 0,
+                bestStreak = 0,
+                hasDoubleXpNext = false
+            )
+        }
+        setPlayers(reset)
     }
 
     private fun isEnglish(): Boolean = LanguageManager.currentLanguage == AppLanguage.ENGLISH
@@ -149,6 +299,12 @@ class GameEngine(private val savedStateHandle: SavedStateHandle? = null) {
             timeAttackSeconds = it
         } ?: run {
             isTimeAttackEnabled = false
+            timeAttackSeconds = 20
+        }
+        if (mode.id == GameModes.CHAOS_WHEEL.id) {
+            totalRounds = -1
+        } else if (totalRounds <= 0) {
+            totalRounds = 15
         }
     }
 
@@ -184,10 +340,12 @@ class GameEngine(private val savedStateHandle: SavedStateHandle? = null) {
             maxDifficulty = selectedDifficulty
         )
 
-        availableCards = (if (filtered.isNotEmpty()) filtered else DefaultCardsRepository.allCards)
-            .shuffled(Random.Default)
-            .toMutableList()
+        val basePool = if (filtered.isNotEmpty()) filtered else DefaultCardsRepository.allCards
+        availableCards = buildEscalatedDeck(basePool)
         usedCardIds.clear()
+        recentCardIds.clear()
+        persistCardHistory()
+        playerTurnQueue.clear()
         roundCount = 1
         completedRoundsCount = 0
         isGameOver = false
@@ -203,8 +361,13 @@ class GameEngine(private val savedStateHandle: SavedStateHandle? = null) {
     }
 
     fun setCustomChallenge(text: String, points: Int = 20) {
-        val trimmed = text.trim()
+        val trimmed = text.trim().take(180)
         if (trimmed.isEmpty()) return
+        _lastCustomChallengeText = trimmed
+        _lastCustomChallengePoints = points
+        savedStateHandle?.set(KEY_LAST_CUSTOM_CHALLENGE, trimmed)
+        savedStateHandle?.set(KEY_LAST_CUSTOM_POINTS, points)
+
         currentCard = ChallengeCard(
             id = "custom_${roundCount}_${System.nanoTime()}",
             textVi = trimmed,
@@ -220,28 +383,74 @@ class GameEngine(private val savedStateHandle: SavedStateHandle? = null) {
         val pool = DefaultCardsRepository.allCards.filter {
             it.deckType == DeckType.DARE || it.deckType == DeckType.CHAOS || it.deckType == DeckType.TRUTH
         }.ifEmpty { DefaultCardsRepository.allCards }
-        return pool.random(Random.Default).getText(language)
+
+        val fresh = pool.filterNot { it.id in recentSuggestionIds }
+        val chosen = (fresh.ifEmpty { pool }).random(Random.Default)
+        recentSuggestionIds.addLast(chosen.id)
+        if (recentSuggestionIds.size > 12) {
+            recentSuggestionIds.removeFirst()
+        }
+        return chosen.getText(language)
+    }
+
+    fun previewEarnedPoints(card: ChallengeCard?, player: Player? = currentPlayer): Int {
+        if (card == null) return 0
+        val base = currentGameMode.calculatePoints(card, isTimeAttackEnabled)
+        val multiplied = if (player?.hasDoubleXpNext == true) base * 2 else base
+        val nextStreak = (player?.currentStreak ?: 0) + 1
+        val streakBonus = if (nextStreak >= STREAK_THRESHOLD) STREAK_BONUS_POINTS else 0
+        return multiplied + streakBonus
     }
 
     fun completeCurrentChallenge() {
         val activePlayer = currentPlayer ?: return
         val card = currentCard ?: return
 
-        val earnedPoints = currentGameMode.calculatePoints(card, isTimeAttackEnabled)
-        completedRoundsCount++
+        val basePoints = currentGameMode.calculatePoints(card, isTimeAttackEnabled)
+        val wasDoubleXp = activePlayer.hasDoubleXpNext
+        val multipliedPoints = if (wasDoubleXp) basePoints * 2 else basePoints
+        val newStreak = activePlayer.currentStreak + 1
+        val streakBonus = if (newStreak >= STREAK_THRESHOLD) STREAK_BONUS_POINTS else 0
+        val earnedPoints = multipliedPoints + streakBonus
+
+        completedRoundsCount += 1
+
+        var extraEffectNote = ""
+        val grantsTokens = card.effect == CardEffect.RESTORE_TOKENS
+        val grantsNextDoubleXp = card.effect == CardEffect.DOUBLE_NEXT_XP
 
         players = players.mapIndexed { index, player ->
             if (index == currentPlayerIndex) {
-                player.copy(score = player.score + earnedPoints)
+                player.copy(
+                    score = player.score + earnedPoints,
+                    completedCount = player.completedCount + 1,
+                    currentStreak = newStreak,
+                    bestStreak = maxOf(player.bestStreak, newStreak),
+                    skipsRemaining = player.skipsRemaining + if (grantsTokens) 1 else 0,
+                    replacesRemaining = player.replacesRemaining + if (grantsTokens) 1 else 0,
+                    hasDoubleXpNext = grantsNextDoubleXp
+                )
             } else {
                 player
             }
         }
 
+        if (card.effect == CardEffect.SWAP_LEADER_TRAILER) {
+            if (swapLeaderAndTrailerScores()) {
+                extraEffectNote = if (isEnglish()) " • 🔄 Scores swapped!" else " • 🔄 Đã đảo điểm!"
+            }
+        } else if (grantsTokens) {
+            extraEffectNote = if (isEnglish()) " • 🛡️ +1 Skip & +1 Replace!" else " • 🛡️ +1 Skip & +1 Replace!"
+        } else if (grantsNextDoubleXp) {
+            extraEffectNote = if (isEnglish()) " • ⚡ Next turn 2X!" else " • ⚡ Lượt sau X2 điểm!"
+        }
+
+        val doubleTag = if (wasDoubleXp) " (2X!)" else ""
+        val streakTag = if (streakBonus > 0) " 🔥x$newStreak" else ""
         statusMessage = if (isEnglish()) {
-            "${activePlayer.name} completed (+$earnedPoints pts)!"
+            "${activePlayer.name} completed (+$earnedPoints pts$doubleTag$streakTag)$extraEffectNote"
         } else {
-            "${activePlayer.name} hoàn thành (+$earnedPoints điểm)!"
+            "${activePlayer.name} hoàn thành (+$earnedPoints điểm$doubleTag$streakTag)$extraEffectNote"
         }
         moveToNextTurn()
     }
@@ -259,7 +468,11 @@ class GameEngine(private val savedStateHandle: SavedStateHandle? = null) {
 
         players = players.mapIndexed { index, player ->
             if (index == currentPlayerIndex) {
-                player.copy(skipsRemaining = player.skipsRemaining - 1)
+                player.copy(
+                    skipsRemaining = player.skipsRemaining - 1,
+                    skipsUsed = player.skipsUsed + 1,
+                    currentStreak = 0
+                )
             } else {
                 player
             }
@@ -287,7 +500,10 @@ class GameEngine(private val savedStateHandle: SavedStateHandle? = null) {
 
         players = players.mapIndexed { index, player ->
             if (index == currentPlayerIndex) {
-                player.copy(replacesRemaining = player.replacesRemaining - 1)
+                player.copy(
+                    replacesRemaining = player.replacesRemaining - 1,
+                    replacesUsed = player.replacesUsed + 1
+                )
             } else {
                 player
             }
@@ -304,21 +520,42 @@ class GameEngine(private val savedStateHandle: SavedStateHandle? = null) {
 
     fun completeSecretChallenge(earnedPoints: Int) {
         val activePlayer = currentPlayer ?: return
-        completedRoundsCount++
+        val selected = secretRoundManager.selectedSecretChallenge
+        val wasDoubleXp = activePlayer.hasDoubleXpNext
+        val totalEarned = if (wasDoubleXp) earnedPoints * 2 else earnedPoints
+        val newStreak = activePlayer.currentStreak + 1
+        val grantsTokens = selected?.effect == CardEffect.RESTORE_TOKENS
+        val grantsNextDoubleXp = selected?.effect == CardEffect.DOUBLE_NEXT_XP
+
+        completedRoundsCount += 1
         players = players.mapIndexed { index, player ->
             if (index == currentPlayerIndex) {
-                player.copy(score = player.score + earnedPoints)
+                player.copy(
+                    score = player.score + totalEarned,
+                    completedCount = player.completedCount + 1,
+                    currentStreak = newStreak,
+                    bestStreak = maxOf(player.bestStreak, newStreak),
+                    skipsRemaining = player.skipsRemaining + if (grantsTokens) 1 else 0,
+                    replacesRemaining = player.replacesRemaining + if (grantsTokens) 1 else 0,
+                    hasDoubleXpNext = grantsNextDoubleXp
+                )
             } else {
                 player
             }
         }
+
+        val effectNote = when {
+            grantsTokens -> if (isEnglish()) " • 🛡️ +1 Skip & +1 Replace!" else " • 🛡️ +1 Skip & +1 Replace!"
+            grantsNextDoubleXp -> if (isEnglish()) " • ⚡ Next turn 2X!" else " • ⚡ Lượt sau X2 điểm!"
+            else -> ""
+        }
         statusMessage = if (isEnglish()) {
-            "Secret Challenge completed (+$earnedPoints pts)!"
+            "Secret Challenge completed (+$totalEarned pts)$effectNote"
         } else {
-            "Hoàn thành Thử thách Bí mật (+$earnedPoints điểm)!"
+            "Hoàn thành Thử thách Bí mật (+$totalEarned điểm)$effectNote"
         }
         secretRoundManager.finishSecretRound()
-        moveToNextTurn()
+        moveToNextTurn(justFinishedSecret = true)
     }
 
     fun skipSecretChallenge() {
@@ -328,11 +565,18 @@ class GameEngine(private val savedStateHandle: SavedStateHandle? = null) {
             "Đã bỏ qua Thử thách Bí mật."
         }
         secretRoundManager.finishSecretRound()
-        moveToNextTurn()
+        moveToNextTurn(justFinishedSecret = true)
     }
 
     fun onTimeExpired() {
         val activePlayer = currentPlayer ?: return
+        players = players.mapIndexed { index, player ->
+            if (index == currentPlayerIndex) {
+                player.copy(currentStreak = 0)
+            } else {
+                player
+            }
+        }
         statusMessage = if (isEnglish()) {
             "Time's up for ${activePlayer.name}! Moving to next turn."
         } else {
@@ -341,7 +585,28 @@ class GameEngine(private val savedStateHandle: SavedStateHandle? = null) {
         moveToNextTurn()
     }
 
-    private fun moveToNextTurn() {
+    private fun swapLeaderAndTrailerScores(): Boolean {
+        if (players.size < 2) return false
+        var maxIdx = 0
+        var minIdx = 0
+        players.forEachIndexed { idx, player ->
+            if (player.score > players[maxIdx].score) maxIdx = idx
+            if (player.score < players[minIdx].score) minIdx = idx
+        }
+        if (maxIdx == minIdx || players[maxIdx].score == players[minIdx].score) return false
+        val maxScore = players[maxIdx].score
+        val minScore = players[minIdx].score
+        players = players.mapIndexed { idx, player ->
+            when (idx) {
+                maxIdx -> player.copy(score = minScore)
+                minIdx -> player.copy(score = maxScore)
+                else -> player
+            }
+        }
+        return true
+    }
+
+    private fun moveToNextTurn(justFinishedSecret: Boolean = false) {
         if (totalRounds > 0 && roundCount >= totalRounds) {
             isGameOver = true
             return
@@ -350,8 +615,18 @@ class GameEngine(private val savedStateHandle: SavedStateHandle? = null) {
         roundCount += 1
         pickNextPlayer(avoidSamePlayer = true)
 
-        if (!secretRoundManager.onNormalTurnCompleted()) {
-            if (currentGameMode.id == GameModes.CHAOS_WHEEL.id) {
+        val isChaosWheel = currentGameMode.id == GameModes.CHAOS_WHEEL.id
+        val isLastRound = totalRounds > 0 && roundCount >= totalRounds
+        val allowSecret = !isChaosWheel && !isLastRound && !justFinishedSecret
+
+        val triggeredSecret = if (!justFinishedSecret) {
+            secretRoundManager.onNormalTurnCompleted(allowTrigger = allowSecret)
+        } else {
+            false
+        }
+
+        if (!triggeredSecret) {
+            if (isChaosWheel) {
                 currentCard = null
             } else {
                 drawNextCard()
@@ -361,13 +636,58 @@ class GameEngine(private val savedStateHandle: SavedStateHandle? = null) {
 
     private fun pickNextPlayer(avoidSamePlayer: Boolean) {
         if (players.isEmpty()) return
-        if (players.size == 1 || !avoidSamePlayer) {
-            currentPlayerIndex = Random.nextInt(players.size)
+        if (players.size == 1) {
+            currentPlayerIndex = 0
             return
         }
 
-        val candidateIndices = players.indices.filter { it != currentPlayerIndex }
-        currentPlayerIndex = candidateIndices.random(Random.Default)
+        if (playerTurnQueue.isEmpty()) {
+            refillPlayerQueue(avoidFirstIndex = if (avoidSamePlayer) currentPlayerIndex else null)
+        }
+
+        var nextIdx = playerTurnQueue.removeFirst()
+        if (avoidSamePlayer && nextIdx == currentPlayerIndex) {
+            if (playerTurnQueue.isNotEmpty()) {
+                val alternate = playerTurnQueue.removeFirst()
+                playerTurnQueue.addLast(nextIdx)
+                nextIdx = alternate
+            } else {
+                val candidates = players.indices.filter { it != currentPlayerIndex }
+                nextIdx = candidates.random(Random.Default)
+            }
+        }
+        currentPlayerIndex = nextIdx
+    }
+
+    private fun refillPlayerQueue(avoidFirstIndex: Int?) {
+        val shuffled = players.indices.shuffled(Random.Default).toMutableList()
+        if (avoidFirstIndex != null && shuffled.size > 1 && shuffled.first() == avoidFirstIndex) {
+            val swapWith = Random.nextInt(1, shuffled.size)
+            val tmp = shuffled[0]
+            shuffled[0] = shuffled[swapWith]
+            shuffled[swapWith] = tmp
+        }
+        playerTurnQueue.clear()
+        shuffled.forEach { playerTurnQueue.addLast(it) }
+    }
+
+    private fun buildEscalatedDeck(pool: List<ChallengeCard>): MutableList<ChallengeCard> {
+        if (pool.size <= 4) return pool.shuffled(Random.Default).toMutableList()
+        val warmPool = pool.filter { it.difficulty.levelOrder <= DifficultyLevel.NORMAL.levelOrder }
+        val intensePool = pool.filter { it.difficulty.levelOrder > DifficultyLevel.NORMAL.levelOrder }
+
+        if (warmPool.isEmpty() || intensePool.isEmpty()) {
+            return pool.shuffled(Random.Default).toMutableList()
+        }
+
+        // Open the first 2 turns with warm/normal cards, then mix the rest fairly
+        val shuffledWarm = warmPool.shuffled(Random.Default).toMutableList()
+        val openers = mutableListOf<ChallengeCard>()
+        repeat(minOf(2, shuffledWarm.size)) {
+            openers.add(shuffledWarm.removeFirst())
+        }
+        val remainder = (shuffledWarm + intensePool).shuffled(Random.Default)
+        return (openers + remainder).toMutableList()
     }
 
     private fun drawNextCard() {
@@ -378,21 +698,40 @@ class GameEngine(private val savedStateHandle: SavedStateHandle? = null) {
                 maxDifficulty = selectedDifficulty
             )
             val pool = if (filtered.isNotEmpty()) filtered else DefaultCardsRepository.allCards
-            availableCards = pool
-                .filterNot { it.id in usedCardIds }
-                .ifEmpty { pool }
-                .shuffled(Random.Default)
-                .toMutableList()
+            val unused = pool.filterNot { it.id in usedCardIds }
 
-            if (availableCards.size == pool.size) {
+            availableCards = if (unused.isNotEmpty()) {
+                unused.shuffled(Random.Default).toMutableList()
+            } else {
                 usedCardIds.clear()
+                val cooledDown = pool.filterNot { it.id in recentCardIds }.shuffled(Random.Default)
+                val recentShuffled = pool.filter { it.id in recentCardIds }.shuffled(Random.Default)
+                (cooledDown + recentShuffled).toMutableList()
             }
         }
 
-        val nextCard = availableCards.removeFirstOrNull()
+        // Extra guard against immediate repeat if another card exists
+        val lastId = currentCard?.id
+        val nextCard = if (availableCards.size > 1 && availableCards.first().id == lastId) {
+            val chosen = availableCards.removeAt(1)
+            chosen
+        } else {
+            availableCards.removeFirstOrNull()
+        }
+
         if (nextCard != null) {
             usedCardIds.add(nextCard.id)
+            recentCardIds.addLast(nextCard.id)
+            while (recentCardIds.size > RECENT_COOLDOWN_WINDOW) {
+                recentCardIds.removeFirst()
+            }
+            persistCardHistory()
             currentCard = nextCard
         }
+    }
+
+    private fun persistCardHistory() {
+        savedStateHandle?.set(KEY_USED_CARD_IDS, ArrayList(usedCardIds))
+        savedStateHandle?.set(KEY_RECENT_CARD_IDS, ArrayList(recentCardIds))
     }
 }

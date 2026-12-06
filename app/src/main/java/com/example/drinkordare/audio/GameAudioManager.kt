@@ -8,6 +8,8 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -34,9 +36,19 @@ object GameAudioManager {
 
     private const val PREFS_NAME = "drink_or_dare_audio_prefs"
     private const val KEY_MUTED = "sound_muted"
+    private const val KEY_VIBRATION_ENABLED = "vibration_enabled"
 
     var isMuted by mutableStateOf(false)
         private set
+
+    var isVibrationEnabled by mutableStateOf(true)
+        private set
+
+    @Volatile
+    private var mutedFlag: Boolean = false
+
+    @Volatile
+    private var vibrationFlag: Boolean = true
 
     private var appContext: Context? = null
 
@@ -52,7 +64,12 @@ object GameAudioManager {
         val app = context.applicationContext
         appContext = app
         val prefs = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        isMuted = prefs.getBoolean(KEY_MUTED, false)
+        val savedMuted = prefs.getBoolean(KEY_MUTED, false)
+        val savedVibration = prefs.getBoolean(KEY_VIBRATION_ENABLED, true)
+        isMuted = savedMuted
+        mutedFlag = savedMuted
+        isVibrationEnabled = savedVibration
+        vibrationFlag = savedVibration
 
         audioExecutor.execute {
             try {
@@ -67,13 +84,36 @@ object GameAudioManager {
     }
 
     fun toggleMute() {
-        isMuted = !isMuted
+        val next = !isMuted
+        isMuted = next
+        mutedFlag = next
         appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             ?.edit()
-            ?.putBoolean(KEY_MUTED, isMuted)
+            ?.putBoolean(KEY_MUTED, next)
             ?.apply()
-        if (!isMuted) {
+        if (!next) {
             playButtonClick()
+        } else {
+            stopActivePlayback()
+        }
+    }
+
+    fun toggleVibration() {
+        val next = !isVibrationEnabled
+        isVibrationEnabled = next
+        vibrationFlag = next
+        appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            ?.edit()
+            ?.putBoolean(KEY_VIBRATION_ENABLED, next)
+            ?.apply()
+    }
+
+    fun triggerHaptic(haptic: HapticFeedback, type: HapticFeedbackType = HapticFeedbackType.TextHandleMove) {
+        if (!vibrationFlag) return
+        try {
+            haptic.performHapticFeedback(type)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to perform haptic feedback", e)
         }
     }
 
@@ -93,11 +133,32 @@ object GameAudioManager {
     fun playTimeExpired() = play(SoundEffect.TIME_EXPIRED)
     fun playErrorBuzz() = play(SoundEffect.ERROR_BUZZ)
 
-    private fun play(effect: SoundEffect, poolSize: Int = 1) {
-        if (isMuted) return
+    fun stopActivePlayback() {
         try {
             audioExecutor.execute {
-                if (isMuted) return@execute
+                trackPools.values.flatten().forEach { track ->
+                    try {
+                        if (track.state == AudioTrack.STATE_INITIALIZED &&
+                            track.playState == AudioTrack.PLAYSTATE_PLAYING
+                        ) {
+                            track.pause()
+                            track.setPlaybackHeadPosition(0)
+                        }
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Failed stopping audio track", e)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error stopping audio playback", e)
+        }
+    }
+
+    private fun play(effect: SoundEffect, poolSize: Int = 1) {
+        if (mutedFlag) return
+        try {
+            audioExecutor.execute {
+                if (mutedFlag) return@execute
                 playOnAudioThread(effect, poolSize)
             }
         } catch (e: Exception) {

@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.sp
 import com.example.drinkordare.ui.theme.CardDark
 import com.example.drinkordare.ui.theme.NeonPink
 import com.example.drinkordare.ui.theme.NeonPurple
-import com.example.drinkordare.ui.theme.TextPrimary
+import com.example.drinkordare.ui.theme.SurfaceWhite
 
 @Composable
 fun NeonButton(
@@ -109,7 +109,7 @@ fun NeonButton(
     ) {
         Text(
             text = text,
-            color = if (isPrimaryGradient) TextPrimary else accentColor,
+            color = if (isPrimaryGradient) SurfaceWhite else accentColor,
             fontSize = fontSize,
             fontWeight = FontWeight.Black,
             letterSpacing = 1.2.sp,

@@ -51,14 +51,11 @@ enum class DeckType(
     MYSTERY(
         displayNameVi = "Mystery",
         displayNameEn = "Mystery",
-        subtitleVi = "Bí ẩn",
-        subtitleEn = "Mystery Deck",
+        subtitleVi = "Quyền năng bí ẩn",
+        subtitleEn = "Mystery Powers",
         badgeSymbol = "🔮",
         accentColor = DeckViolet
     );
-
-    val displayName: String get() = displayNameEn
-    val subtitle: String get() = subtitleVi
 
     fun getDisplayName(language: AppLanguage): String {
         return if (language == AppLanguage.ENGLISH) displayNameEn else displayNameVi
@@ -78,8 +75,6 @@ enum class DifficultyLevel(
     NORMAL("Bình thường", "Normal", 2),
     HARD("Thách thức", "Hard", 3),
     FINAL_BOSS("Trùm cuối", "Final Boss", 4);
-
-    val displayName: String get() = displayNameEn
 
     fun getDisplayName(language: AppLanguage): String {
         return if (language == AppLanguage.ENGLISH) displayNameEn else displayNameVi

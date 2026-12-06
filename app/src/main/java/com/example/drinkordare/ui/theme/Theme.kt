@@ -1,19 +1,22 @@
 package com.example.drinkordare.ui.theme
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 
-private val DarkNeonColorScheme = darkColorScheme(
-    primary = NeonPurple,
-    secondary = NeonPink,
-    tertiary = NeonCyan,
-    background = BackgroundBlack,
+private val TactilePartyColorScheme = lightColorScheme(
+    primary = BrandPurple,
+    secondary = DeckCoral,
+    tertiary = DeckGreen,
+    background = BackgroundCream,
     surface = SurfaceWhite,
-    onPrimary = TextPrimary,
-    onSecondary = TextPrimary,
-    onBackground = TextPrimary,
-    onSurface = TextPrimary
+    surfaceVariant = BackgroundCream,
+    onPrimary = SurfaceWhite,
+    onSecondary = SurfaceWhite,
+    onTertiary = SurfaceWhite,
+    onBackground = InkBlack,
+    onSurface = InkBlack,
+    onSurfaceVariant = TextMuted
 )
 
 @Composable
@@ -21,7 +24,7 @@ fun DrinkOrDareTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = DarkNeonColorScheme,
+        colorScheme = TactilePartyColorScheme,
         typography = Typography,
         content = content
     )

@@ -86,17 +86,6 @@ fun SecretCardView(
         label = "secret_card_state_scale"
     )
 
-    val infiniteTransition = rememberInfiniteTransition(label = "secret_orb_float")
-    val orbScale by infiniteTransition.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "secret_orb_scale"
-    )
-
     LaunchedEffect(isSelected) {
         if (isSelected) {
             GameAudioManager.playCardFlip()
@@ -106,7 +95,6 @@ fun SecretCardView(
     }
 
     val isShowingFront = flipAngle >= 90f
-    // Lật liên tục 180 độ qua mặt phẳng dọc thay vì bật ngược lại
     val renderedRotationY = if (isShowingFront) flipAngle - 180f else flipAngle
     val flipLiftScale = 1f + 0.06f * sin((flipAngle / 180f) * PI.toFloat())
     val combinedScale = stateScale * flipLiftScale
@@ -126,13 +114,28 @@ fun SecretCardView(
         shadowOffset = if (isSelected) 6.dp else 4.dp,
         onClick = if (!isLockedOther && !isSelected) {
             {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                GameAudioManager.triggerHaptic(haptic, HapticFeedbackType.TextHandleMove)
                 GameAudioManager.playCardSelect()
                 onClick()
             }
         } else null
     ) {
         if (!isShowingFront) {
+            val orbScale = if (!isLockedOther) {
+                val infiniteTransition = rememberInfiniteTransition(label = "secret_orb_float")
+                infiniteTransition.animateFloat(
+                    initialValue = 0.96f,
+                    targetValue = 1.08f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Reverse
+                    ),
+                    label = "secret_orb_scale"
+                ).value
+            } else {
+                1f
+            }
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -174,7 +177,9 @@ fun SecretCardView(
                         text = "${card.type.badgeSymbol} ${card.type.getTitle(currentLang)}",
                         color = SurfaceWhite,
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.Black
+                        fontWeight = FontWeight.Black,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 

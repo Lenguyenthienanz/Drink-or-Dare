@@ -1,5 +1,7 @@
 package com.example.drinkordare.model
 
+import android.os.Parcel
+import android.os.Parcelable
 import com.example.drinkordare.data.AppLanguage
 
 enum class SecretChallengeType(
@@ -25,9 +27,38 @@ data class SecretChallenge(
     val type: SecretChallengeType,
     val textVi: String,
     val textEn: String,
-    val points: Int = 20
-) {
+    val points: Int = 20,
+    val effect: CardEffect = CardEffect.NONE
+) : Parcelable {
+
+    constructor(parcel: Parcel) : this(
+        id = parcel.readString() ?: "",
+        type = parcel.readString()?.let { name -> SecretChallengeType.entries.find { it.name == name } }
+            ?: SecretChallengeType.PERSONAL,
+        textVi = parcel.readString() ?: "",
+        textEn = parcel.readString() ?: "",
+        points = parcel.readInt(),
+        effect = parcel.readString()?.let { name -> CardEffect.entries.find { it.name == name } }
+            ?: CardEffect.NONE
+    )
+
     fun getText(language: AppLanguage): String {
         return if (language == AppLanguage.ENGLISH) textEn else textVi
+    }
+
+    override fun writeToParcel(parcel: Parcel, flags: Int) {
+        parcel.writeString(id)
+        parcel.writeString(type.name)
+        parcel.writeString(textVi)
+        parcel.writeString(textEn)
+        parcel.writeInt(points)
+        parcel.writeString(effect.name)
+    }
+
+    override fun describeContents(): Int = 0
+
+    companion object CREATOR : Parcelable.Creator<SecretChallenge> {
+        override fun createFromParcel(parcel: Parcel): SecretChallenge = SecretChallenge(parcel)
+        override fun newArray(size: Int): Array<SecretChallenge?> = arrayOfNulls(size)
     }
 }

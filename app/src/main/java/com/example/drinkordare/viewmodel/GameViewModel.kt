@@ -1,5 +1,8 @@
 package com.example.drinkordare.viewmodel
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.example.drinkordare.engine.GameEngine
@@ -22,11 +25,15 @@ class GameViewModel(
 
     val engine = GameEngine(savedStateHandle)
 
-    var currentScreen: AppScreen
-        get() = savedStateHandle.get<String>("current_screen")?.let {
+    private var _currentScreen by mutableStateOf(
+        savedStateHandle.get<String>("current_screen")?.let {
             try { AppScreen.valueOf(it) } catch (_: Exception) { AppScreen.HOME }
         } ?: AppScreen.HOME
-        set(value) {
+    )
+    var currentScreen: AppScreen
+        get() = _currentScreen
+        private set(value) {
+            _currentScreen = value
             savedStateHandle["current_screen"] = value.name
         }
 
@@ -62,31 +69,16 @@ class GameViewModel(
         engine.startGame()
     }
 
-    fun completeChallenge() {
-        engine.completeCurrentChallenge()
+    fun playAgain() {
+        engine.resetPlayersForPlayAgain()
+        engine.startGame()
     }
 
-    fun skipChallenge(): Boolean {
-        return engine.skipCurrentChallenge()
+    fun grantSummaryBonusTokens() {
+        engine.grantNextMatchBonusTokens(extraSkips = 1, extraReplaces = 1)
     }
 
-    fun replaceCard(): Boolean {
-        return engine.replaceCurrentCard()
-    }
-
-    fun completeSecretChallenge(points: Int) {
-        engine.completeSecretChallenge(points)
-    }
-
-    fun skipSecretChallenge() {
-        engine.skipSecretChallenge()
-    }
-
-    fun onTimeExpired() {
-        engine.onTimeExpired()
-    }
-
-    fun clearStatusMessage() {
-        engine.clearStatusMessage()
+    fun grantInGameBonusTokens(): Boolean {
+        return engine.grantActivePlayerBonusTokens(extraSkips = 1, extraReplaces = 1)
     }
 }
