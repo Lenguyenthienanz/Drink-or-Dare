@@ -31,7 +31,7 @@ val hasReleaseSigningConfig =
         !releaseKeyPassword.isNullOrEmpty()
 
 android {
-    namespace = "com.example.drinkordare"
+    namespace = "com.thienanz.drinkordare"
     compileSdk {
         version = release(37)
     }
