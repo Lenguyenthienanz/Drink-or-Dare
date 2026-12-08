@@ -120,7 +120,16 @@ object GameAudioManager {
     fun playButtonClick() = play(SoundEffect.BUTTON_CLICK, poolSize = 2)
     fun playCardSelect() = play(SoundEffect.CARD_SELECT)
     fun playCardFlip() = play(SoundEffect.CARD_FLIP)
-    fun playWheelTick() = play(SoundEffect.WHEEL_TICK, poolSize = 3)
+    
+    private var lastTickTime = 0L
+
+    fun playWheelTick() {
+        val now = System.currentTimeMillis()
+        if (now - lastTickTime > 40) { // Throttle tick sounds to at most 1 per 40ms
+            lastTickTime = now
+            play(SoundEffect.WHEEL_TICK, poolSize = 3)
+        }
+    }
     fun playWheelSpinStart() = play(SoundEffect.WHEEL_SPIN_START)
     fun playSuspenseStart() = play(SoundEffect.SUSPENSE_START)
     fun playDramaticReveal() = play(SoundEffect.DRAMATIC_REVEAL)
@@ -253,6 +262,7 @@ object GameAudioManager {
                 return null
             }
             track.write(pcm, 0, pcm.size)
+            track.setVolume(1.0f)
             track
         } catch (e: Exception) {
             Log.e(TAG, "Failed to create static AudioTrack", e)

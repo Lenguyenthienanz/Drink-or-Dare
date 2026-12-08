@@ -240,8 +240,11 @@ fun SpinningWheelView(
                     lastTickSlice = currentSlice
                     val progress = ((value - startRotation) / totalDelta).coerceIn(0f, 1f)
                     val isNearStop = progress > 0.75f
+                    
+                    // The throttling is now handled safely inside GameAudioManager.playWheelTick()
                     GameAudioManager.playWheelTick()
                     GameAudioManager.triggerHaptic(haptic, HapticFeedbackType.TextHandleMove)
+                    
                     needleFlickJob?.cancel()
                     needleFlickJob = coroutineScope.launch {
                         needleFlickAnim.snapTo(if (isNearStop) -14f else -18f)
